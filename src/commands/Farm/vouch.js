@@ -1,3 +1,4 @@
+import { avatarEmbedColor } from '../../utils/avatarColor.js';
 import { appendRecord, readRecords } from '../../services/farm/records.js';
 import { SlashCommandBuilder, EmbedBuilder, MessageFlags, escapeMarkdown } from 'discord.js';
 const ROLE = '1571956072862851094';
@@ -22,7 +23,8 @@ export default {
  if(!member)return interaction.editReply('Choose a member of this server.');
  const channel=await interaction.guild.channels.fetch(process.env.BOOST_VOUCH_CHANNEL_ID||CHANNEL).catch(()=>null);
  if(!channel?.isTextBased() || !channel.isSendable())return interaction.editReply('The vouch channel is unavailable. Contact staff.');
- const embed=new EmbedBuilder().setColor(0xFFFFFF)
+ const color=await avatarEmbedColor(interaction.member?.displayAvatarURL ? interaction.member : interaction.user);
+ const embed=new EmbedBuilder().setColor(color)
  .setThumbnail(booster.displayAvatarURL({size:256}))
  .setDescription('# '+TITLE+' **New Vouch** '+TITLE+'\n\n> ╰ **From <@'+interaction.user.id+'>**\n> ╰ **For <@'+booster.id+'>**')
  .addFields({name:'Rating',value:'> '+Array(rating).fill(STAR).join(' ')+'  **'+rating+'/5**'},{name:'Review',value:review.split(/\r?\n/).map(line=>'> **'+escapeMarkdown(line)+'**').join('\n').slice(0,1024)})
