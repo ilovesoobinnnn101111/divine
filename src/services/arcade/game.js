@@ -8,7 +8,7 @@ export const format=n=>Number(n).toLocaleString('en-US');
 export class ArcadeError extends Error {}
 const fail=message=>{throw new ArcadeError(message);};
 export function assertAmount(n,max=MAX_WAGER){if(!Number.isSafeInteger(n)||n<1||n>max)fail('Enter a whole number from 1 to '+format(max)+'.');}
-export function credit(w,n){if(!Number.isSafeInteger(n)||n<0||w.coins+n+(w.active?w.active.wager*36:0)>MAX_COINS)fail('This transaction would exceed the arcade balance limit.');w.coins+=n;}
+export function credit(w,n){if(!Number.isSafeInteger(n)||n<0||w.coins+n+(w.active?w.active.wager*36:0)>MAX_COINS)fail('This transaction would exceed the coin balance limit.');w.coins+=n;}
 export function daily(w,now=Date.now()){
  if(w.lastDaily&&now<w.lastDaily+DAILY_MS)fail('Next daily reward <t:'+Math.ceil((w.lastDaily+DAILY_MS)/1000)+':R>.');
  credit(w,DAILY_AMOUNT);w.lastDaily=now;return w;
@@ -40,7 +40,7 @@ export function begin(w,game,wager,options={},seed=randomBytes(32).toString('hex
  assertAmount(wager);
  if(!GAMES.includes(game))fail('Unknown game.');
  if(w.active)fail('Finish or resume your existing round first.');
- if(w.coins<wager)fail('Not enough arcade coins. Claim your free daily reward.');
+ if(w.coins<wager)fail('Not enough coins. Claim your free daily reward.');
  // Largest possible payout (36x), so settlement cannot exceed the balance cap.
  if(w.coins-wager+wager*36>MAX_COINS)fail('Lower your wager to stay below the balance limit.');
  const settings={};
@@ -77,7 +77,7 @@ export function multiplier(r){
 }
 export function play(w,id,revision,action){
  const r=w.active;
- if(!r||r.id!==id||r.revision!==revision)fail('This control is stale. Use /arcade resume.');
+ if(!r||r.id!==id||r.revision!==revision)fail('This control is stale. Use /coins resume.');
  if(action==='abandon'){
   if(r.phase==='ready'){w.active=null;credit(w,r.wager);return {...r,phase:'cancelled',payout:r.wager,reason:'Cancelled before reveal'};}
   return finish(w,r,0,'Round abandoned');

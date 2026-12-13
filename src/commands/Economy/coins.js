@@ -1,12 +1,11 @@
 import { SlashCommandBuilder, MessageFlags } from 'discord.js';
 import { GAMES, MAX_WAGER, MAX_COINS, ArcadeError, assertAmount, begin, credit, daily, play } from '../../services/arcade/game.js';
 import { walletTransaction } from '../../services/arcade/store.js';
-import { allowed, canGrant, walletView, dailyView, giveView, gameView, fairView, respondError } from '../../services/arcade/interface.js';
-const wager=o=>o.setName('wager').setDescription('Free virtual arcade coins').setMinValue(1).setMaxValue(MAX_WAGER).setRequired(true);
-const data=new SlashCommandBuilder().setName('arcade').setDescription('Divine games using free, non-redeemable virtual coins')
- .addSubcommand(s=>s.setName('balance').setDescription('Check your arcade wallet'))
- .addSubcommand(s=>s.setName('daily').setDescription('Claim 250 free arcade coins every 20 hours'))
- .addSubcommand(s=>s.setName('give').setDescription('Administrator only: grant free arcade coins')
+import { allowed, canGrant, dailyView, giveView, gameView, fairView, respondError } from '../../services/arcade/interface.js';
+const wager=o=>o.setName('wager').setDescription('Free virtual coins').setMinValue(1).setMaxValue(MAX_WAGER).setRequired(true);
+const data=new SlashCommandBuilder().setName('coins').setDescription('Divine games using free, non-redeemable virtual coins')
+ .addSubcommand(s=>s.setName('daily').setDescription('Claim 250 free coins every 20 hours'))
+ .addSubcommand(s=>s.setName('give').setDescription('Administrator only: grant free coins')
   .addUserOption(o=>o.setName('user').setDescription('Member receiving coins').setRequired(true))
   .addIntegerOption(o=>o.setName('amount').setDescription('Number of coins to grant').setRequired(true).setMinValue(1).setMaxValue(MAX_COINS)))
  .addSubcommand(s=>s.setName('roulette').setDescription('Spin a virtual roulette wheel')
@@ -25,11 +24,11 @@ const data=new SlashCommandBuilder().setName('arcade').setDescription('Divine ga
 
 export default {data,slashOnly:true,registrationScope:'guild',
  async execute(i,config,client){
-  if(!allowed(i))return i.reply({content:'This arcade is only available in the configured Divine server.',flags:MessageFlags.Ephemeral});
+  if(!allowed(i))return i.reply({content:'Coins are only available in the configured Divine server.',flags:MessageFlags.Ephemeral});
   const sub=i.options.getSubcommand();
   try{
-   if(sub==='give'&&!canGrant(i))throw new ArcadeError('Only server administrators can grant arcade coins.');
-   await i.deferReply({flags:MessageFlags.Ephemeral});
+   if(sub==='give'&&!canGrant(i))throw new ArcadeError('Only server administrators can grant coins.');
+   await i.deferReply();
    if(sub==='give'){
     const target=i.options.getUser('user',true),amount=i.options.getInteger('amount',true);
     if(target.bot)throw new ArcadeError('Choose a human member.');
@@ -54,7 +53,6 @@ export default {data,slashOnly:true,registrationScope:'guild',
      });
     }
    });
-   if(sub==='balance')return i.editReply(walletView(i.user,wallet));
    if(sub==='daily')return i.editReply(dailyView(i.user,wallet));
    if(sub==='fair')return i.editReply(fairView(i.user,wallet));
    return i.editReply(gameView(i.user,wallet,result));

@@ -2,7 +2,7 @@ import { defaultWallet, ArcadeError } from './game.js';
 const ready=new WeakMap();
 function poolFor(client){
  const pool=client.db?.db?.pool;
- if(!client.db?.isAvailable?.()||!pool)throw new ArcadeError('Arcade is temporarily unavailable: persistent database required.');
+ if(!client.db?.isAvailable?.()||!pool)throw new ArcadeError('Coins are temporarily unavailable: persistent database required.');
  return pool;
 }
 export async function ensureTables(pool){

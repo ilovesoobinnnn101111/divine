@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultWallet, daily, DAILY_MS, credit, begin, play, verifyRound, handValue, voiceCredit, GAMES, MAX_COINS } from '../src/services/arcade/game.js';
 import { gameView, walletView, fairView, canGrant } from '../src/services/arcade/interface.js';
-import command from '../src/commands/Economy/arcade.js';
+import command from '../src/commands/Economy/coins.js';
 const seed='ab'.repeat(32),id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const player={id:'1',username:'Tester',displayAvatarURL:()=> 'https://example.com/avatar.png'};
 const funded=()=>({...defaultWallet(),coins:10000});
@@ -26,7 +26,7 @@ test('mines cashout, tower cashout and crash cashout',()=>{
 });
 test('blackjack correctly handles soft aces',()=>{assert.equal(handValue([0,13,9]),12);assert.equal(handValue([0,12]),21);});
 test('voice credit is deduplicated, daily cap resets',()=>{const w=defaultWallet();const now=Date.UTC(2026,11,13);assert.ok(voiceCredit(w,now));assert.equal(voiceCredit(w,now+100),false);for(let i=1;i<130;i++)voiceCredit(w,now+i*60000);assert.equal(w.vcToday,120);assert.equal(w.coins,120);assert.ok(voiceCredit(w,now+86400000));assert.equal(w.vcToday,1);assert.ok(walletView(player,w,now+86400000).embeds[0].toJSON());});
-test('manifest uses 1 guild command, admin grant checks Administrator',()=>{const j=command.data.toJSON();assert.equal(j.name,'arcade');assert.equal(command.registrationScope,'guild');assert.equal(j.options.length,11);assert.equal(canGrant({memberPermissions:{has:()=>false}}),false);assert.equal(canGrant({memberPermissions:{has:()=>true}}),true);});
+test('manifest uses 1 guild command, admin grant checks Administrator',()=>{const j=command.data.toJSON();assert.equal(j.name,'coins');assert.equal(command.registrationScope,'guild');assert.equal(j.options.length,10);assert.ok(!j.options.some(o=>o.name==='balance'));assert.equal(canGrant({memberPermissions:{has:()=>false}}),false);assert.equal(canGrant({memberPermissions:{has:()=>true}}),true);});
 test('database wallet updates are transactional and disabled without PostgreSQL',async()=>{
  const {walletTransaction}=await import('../src/services/arcade/store.js');
  const calls=[];let saved;
@@ -44,4 +44,29 @@ test('database wallet updates are transactional and disabled without PostgreSQL'
  assert.ok(calls.some(s=>s.includes('FOR UPDATE')));assert.equal(calls.at(-2),'COMMIT');
  await assert.rejects(()=>walletTransaction(client,'g','u',()=>{throw new Error('failure');}),/failure/);
  assert.equal(calls.at(-2),'ROLLBACK');assert.equal(calls.at(-1),'RELEASE');
+});
+test('public coin and balance commands defer without ephemeral flags, with owner-bound buttons',async()=>{
+ const {default:balance}=await import('../src/commands/Economy/balance.js');
+ const {handleArcadeButton}=await import('../src/services/arcade/interface.js');
+ const prev=process.env.TEST_GUILD_ID;process.env.TEST_GUILD_ID='guild';
+ try{
+  const conn={async query(sql){if(sql.startsWith('SELECT state'))return {rows:[{state:defaultWallet()}]};return {rows:[],rowCount:1};},release(){}};
+  const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
+  const deferred=[];const replies=[];
+  const i={guildId:'guild',user:player,id:'interaction',options:{getSubcommand:()=> 'daily',getUser:()=>null},deferReply:async(...args)=>{deferred.push(args);i.deferred=true;},editReply:async p=>{replies.push(p);}};
+  await command.execute(i,null,client);await balance.execute(i,null,client);
+  assert.deepEqual(deferred,[[],[]]);assert.equal(replies.length,2);assert.match(replies[0].embeds[0].data.title,/DAILY CLAIMED/);assert.match(replies[1].embeds[0].data.title,/BALANCE/);
+  const w=funded(),r=begin(w,'crash',100,{},seed,id);
+  const button=gameView(player,w,r).components[0].components[0].data.custom_id;assert.equal(button.split(':')[1],player.id);
+  let rejected;
+  await handleArcadeButton({guildId:'guild',user:{id:'other'},reply:async p=>{rejected=p;}},null,button.split(':').slice(1));
+  assert.match(rejected.content,/Only the player/);assert.equal(rejected.flags,64);
+ }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
+});
+test('all game illustrations are valid PNG attachments with no external image dependency',()=>{
+ for(const g of GAMES){const w=funded();let r=begin(w,g,100,g==='roulette'?{choice:'red'}:{},seed,id);r=play(w,id,0,'start');
+  const payload=gameView(player,w,r);const file=payload.files[0];
+  assert.equal(file.name,'divine-result.png');assert.equal(file.attachment.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(payload.embeds[0].data.image.url,'attachment://divine-result.png');
+  assert.ok( file.attachment.length<1000000);
+ }
 });
