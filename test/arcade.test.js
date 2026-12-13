@@ -254,3 +254,14 @@ test('role toggle adds or removes exact role with permission and hierarchy guard
  await cmd.execute(i);assert.ok(!cache.has(role.id));assert.match(response.embeds[0].description,/Removed/);
  i.member.permissions.has=()=>false;await cmd.execute(i);assert.match(response.embeds[0].description,/Manage Roles/);assert.ok(!cache.has(role.id));
 });
+
+test('positive and negative profit/net use the requested animated emojis; zero is neutral',()=>{
+ const win='<a:a_aa_euphia_money:1570477226850525265>',loss='<a:a_aa_euphia_cry_scared_shiver:1470155199380193290>';
+ for(const [amount,emoji] of [[100,win],[-100,loss],[0,null]]){
+  const w={...funded(),profit:amount},body=stats(walletView(player,w));
+  assert.equal(body.includes(win),emoji===win);assert.equal(body.includes(loss),emoji===loss);
+ }
+ const w=funded();let r=begin(w,'crash',100,{},seed,id);r=play(w,id,0,'start');r=play(w,id,r.revision,'abandon');
+ assert.ok(stats(gameView(player,w,r)).includes(loss));
+ assert.ok(!stats(gameView(player,w,r)).includes(win));
+});

@@ -11,6 +11,7 @@ const coin=n=>'🪙 `'+format(n)+'`';
 const stat=(name,value,inline=false)=>({name:name.toUpperCase(),value:String(value),inline});
 const value=n=>'`'+format(n)+'`';
 const signed=n=>'🪙 `'+(n>=0?'+':'')+format(n)+'`';
+const profit=n=>signed(n)+(n>0?' <a:a_aa_euphia_money:1570477226850525265>':n<0?' <a:a_aa_euphia_cry_scared_shiver:1470155199380193290>':'');
 const clean=s=>String(s||'').replace(/[\r\n]/g,' ').slice(0,80);
 function frame(user,title,guild,icon='coin'){
  // Keep Coins presentation data independent of the bot's legacy embed styling.
@@ -58,7 +59,7 @@ function output(embed,components=[],art=null){
 export function walletView(user,w,now=Date.now(),guild){
  const embed=frame(user,'BALANCE',guild).setDescription('🪙 **'+clean(user.username)+'’s wallet**')
  .addFields(stat('Balance',coin(w.coins)),stat('Games',value(w.games),true),stat('Wins',value(w.wins),true),
- stat('Profit',signed(w.profit)+(w.profit<0?' 🔴':w.profit>0?' 🟢':'')),stat('VC today',coin(w.vcDay===new Date(now).toISOString().slice(0,10)?w.vcToday:0)));
+ stat('Profit',profit(w.profit)),stat('VC today',coin(w.vcDay===new Date(now).toISOString().slice(0,10)?w.vcToday:0)));
  return output(embed);
 }
 export function dailyView(user,w,guild){
@@ -148,7 +149,7 @@ export function gameView(user,w,r,guild){
   if(!done)components.push(row(makeButton(r,'next','Advance +0.25×',ButtonStyle.Primary,false,'crash'),makeButton(r,'cash','Cash out '+format(Math.floor(r.wager*multiplier(r))),ButtonStyle.Success)));
  }
  if(done){
-  embed.addFields(stat('Return',coin(r.payout)),stat('Net',signed(r.payout-r.wager)),balance);
+  embed.addFields(stat('Return',coin(r.payout)),stat('Net',profit(r.payout-r.wager)),balance);
   embed.setFooter({text:clean(user.username)+' · Fair nonce '+r.nonce+' · /coins fair · virtual coins'});
   components.push(replayRow(w,r));
  }else embed.addFields(balance,stat('Commitment','`'+r.hash+'`'));
