@@ -20,8 +20,18 @@ export function walletView(user,w,now=Date.now()){
 }
 export function dailyView(user,w){return {embeds:[frame(user,'DAILY CLAIMED  ✦',COLORS.green).setDescription('Your free coins have been added. Next claim <t:'+Math.ceil((w.lastDaily+DAILY_MS)/1000)+':R>.')
  .addFields(box('Reward','+'+coin(DAILY_AMOUNT)),box('Balance',coin(w.coins)))]};}
-export function giveView(user,w,amount){return {embeds:[frame(user,'ADMIN GIVE  ✦',COLORS.green).setDescription('<@'+user.id+'> received coins.')
- .addFields(box('Amount','+'+coin(amount)),box('Balance',coin(w.coins)))],allowedMentions:{parse:[]}};}
+export function giveView(user,w,amount,admin){
+ const granted=format(amount),balance=format(w.coins);
+ const compact=Math.max(granted.length,balance.length)<=8;
+ const embed=frame(user,'ADMIN GIVE  ✦',COLORS.neutral)
+  .setDescription('🪙 **<@'+user.id+'> received coins.**')
+  .addFields(
+   {name:'AMOUNT',value:'**+'+granted+'**  🟢',inline:compact},
+   {name:'USER BALANCE',value:'**'+balance+'**  🪙',inline:compact}
+  );
+ if(admin?.username)embed.setFooter({text:admin.username+' · Divine · coins have no cash value'});
+ return {embeds:[embed],allowedMentions:{parse:[]}};
+}
 const makeButton=(r,action,label,style=ButtonStyle.Secondary,disabled=false)=>new ButtonBuilder().setCustomId('divinearcade:'+r.ownerId+':'+r.id+':'+r.revision+':'+action).setLabel(label).setStyle(style).setDisabled(disabled);
 const row=(...buttons)=>new ActionRowBuilder().addComponents(buttons);
 export function gameView(user,w,r){

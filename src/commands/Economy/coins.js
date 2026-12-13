@@ -1,13 +1,10 @@
 import { SlashCommandBuilder, MessageFlags } from 'discord.js';
-import { GAMES, MAX_WAGER, MAX_COINS, ArcadeError, assertAmount, begin, credit, daily, play } from '../../services/arcade/game.js';
+import { GAMES, MAX_WAGER, ArcadeError, begin, daily, play } from '../../services/arcade/game.js';
 import { walletTransaction } from '../../services/arcade/store.js';
-import { allowed, canGrant, dailyView, giveView, gameView, fairView, respondError } from '../../services/arcade/interface.js';
+import { allowed, dailyView, gameView, fairView, respondError } from '../../services/arcade/interface.js';
 const wager=o=>o.setName('wager').setDescription('Free virtual coins').setMinValue(1).setMaxValue(MAX_WAGER).setRequired(true);
 const data=new SlashCommandBuilder().setName('coins').setDescription('Divine games using free, non-redeemable virtual coins')
  .addSubcommand(s=>s.setName('daily').setDescription('Claim 250 free coins every 20 hours'))
- .addSubcommand(s=>s.setName('give').setDescription('Administrator only: grant free coins')
-  .addUserOption(o=>o.setName('user').setDescription('Member receiving coins').setRequired(true))
-  .addIntegerOption(o=>o.setName('amount').setDescription('Number of coins to grant').setRequired(true).setMinValue(1).setMaxValue(MAX_COINS)))
  .addSubcommand(s=>s.setName('roulette').setDescription('Spin a virtual roulette wheel')
   .addIntegerOption(wager).addStringOption(o=>o.setName('choice').setDescription('Choose a color, parity, or exact number').setRequired(true)
    .addChoices(...['red','black','green','even','odd','number'].map(value=>({name:value,value}))))
@@ -27,19 +24,7 @@ export default {data,slashOnly:true,registrationScope:'guild',
   if(!allowed(i))return i.reply({content:'Coins are only available in the configured Divine server.',flags:MessageFlags.Ephemeral});
   const sub=i.options.getSubcommand();
   try{
-   if(sub==='give'&&!canGrant(i))throw new ArcadeError('Only server administrators can grant coins.');
    await i.deferReply();
-   if(sub==='give'){
-    const target=i.options.getUser('user',true),amount=i.options.getInteger('amount',true);
-    if(target.bot)throw new ArcadeError('Choose a human member.');
-    assertAmount(amount,MAX_COINS);
-    const {wallet}=await walletTransaction(client,i.guildId,target.id,async(w,db)=>{
-     const audit=await db.query('INSERT INTO divine_arcade_grants(interaction_id,guild_id,admin_id,user_id,amount) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING interaction_id',[i.id,i.guildId,i.user.id,target.id,amount]);
-     if(!audit.rowCount)throw new ArcadeError('This grant has already been processed.');
-     credit(w,amount);
-    });
-    return i.editReply(giveView(target,wallet,amount));
-   }
    const {wallet,result}=await walletTransaction(client,i.guildId,i.user.id,w=>{
     if(sub==='daily')return daily(w);
     if(sub==='resume'){if(!w.active)throw new ArcadeError('You have no unfinished round.');return w.active;}

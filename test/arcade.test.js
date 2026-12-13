@@ -26,7 +26,7 @@ test('mines cashout, tower cashout and crash cashout',()=>{
 });
 test('blackjack correctly handles soft aces',()=>{assert.equal(handValue([0,13,9]),12);assert.equal(handValue([0,12]),21);});
 test('voice credit is deduplicated, daily cap resets',()=>{const w=defaultWallet();const now=Date.UTC(2026,11,13);assert.ok(voiceCredit(w,now));assert.equal(voiceCredit(w,now+100),false);for(let i=1;i<130;i++)voiceCredit(w,now+i*60000);assert.equal(w.vcToday,120);assert.equal(w.coins,120);assert.ok(voiceCredit(w,now+86400000));assert.equal(w.vcToday,1);assert.ok(walletView(player,w,now+86400000).embeds[0].toJSON());});
-test('manifest uses 1 guild command, admin grant checks Administrator',()=>{const j=command.data.toJSON();assert.equal(j.name,'coins');assert.equal(command.registrationScope,'guild');assert.equal(j.options.length,10);assert.ok(!j.options.some(o=>o.name==='balance'));assert.equal(canGrant({memberPermissions:{has:()=>false}}),false);assert.equal(canGrant({memberPermissions:{has:()=>true}}),true);});
+test('manifest uses 1 guild command, admin grant checks Administrator',()=>{const j=command.data.toJSON();assert.equal(j.name,'coins');assert.equal(command.registrationScope,'guild');assert.equal(j.options.length,9);assert.ok(!j.options.some(o=>o.name==='give'));assert.ok(!j.options.some(o=>o.name==='balance'));assert.equal(canGrant({memberPermissions:{has:()=>false}}),false);assert.equal(canGrant({memberPermissions:{has:()=>true}}),true);});
 test('database wallet updates are transactional and disabled without PostgreSQL',async()=>{
  const {walletTransaction}=await import('../src/services/arcade/store.js');
  const calls=[];let saved;
@@ -69,4 +69,25 @@ test('all game illustrations are valid PNG attachments with no external image de
   assert.equal(file.name,'divine-result.png');assert.equal(file.attachment.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(payload.embeds[0].data.image.url,'attachment://divine-result.png');
   assert.ok( file.attachment.length<1000000);
  }
+});
+test('standalone give is admin-only, public, credits the same wallet and formats big amounts',async()=>{
+ const {default:give}=await import('../src/commands/Economy/give.js');
+ assert.equal(give.data.toJSON().name,'give');assert.equal(give.data.toJSON().default_member_permissions,'8');assert.equal(give.registrationScope,'guild');
+ const prev=process.env.TEST_GUILD_ID;process.env.TEST_GUILD_ID='guild';
+ try{
+  let state=defaultWallet(),grants=0;const conn={async query(sql,params){
+   if(sql.startsWith('SELECT state'))return {rows:[{state}]};
+   if(sql.startsWith('INSERT INTO divine_arcade_grants'))return {rowCount:grants++===0?1:0};
+   if(sql.startsWith('UPDATE divine_arcade_wallets'))state=JSON.parse(params[2]);
+   return {rows:[],rowCount:1};
+  },release(){}};
+  const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
+  let denied,replies=[],deferred=[];const member={...player,id:'recipient'};
+  const i={guildId:'guild',id:'grant1',user:player,memberPermissions:{has:()=>false},options:{getUser:()=>member,getInteger:()=>100000000000},reply:async p=>{denied=p;},deferReply:async(...a)=>{deferred.push(a);i.deferred=true;},editReply:async p=>{replies.push(p);}};
+  await give.execute(i,null,client);assert.match(denied.content,/administrators/);assert.equal(state.coins,0);
+  i.memberPermissions.has=()=>true;
+  await give.execute(i,null,client);assert.deepEqual(deferred,[[]]);assert.equal(state.coins,100000000000);
+  const e=replies[0].embeds[0].toJSON();assert.match(e.title,/ADMIN GIVE/);assert.equal(e.fields[0].name,'AMOUNT');assert.equal(e.fields[1].name,'USER BALANCE');assert.equal(e.fields[0].inline,false);assert.match(e.fields[0].value,/100,000,000,000/);
+  await give.execute(i,null,client);assert.equal(state.coins,100000000000);assert.match(replies[1].content,/already been processed/);
+ }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
 });

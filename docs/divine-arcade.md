@@ -9,7 +9,7 @@ unchanged and separate. /coins groups the games to conserve Discord command slot
 
 - /balance — coins, completed games, wins, net game profit, voice earnings today.
 - /coins daily — 250 free coins, with a 20-hour cooldown.
-- /coins give user amount — administrators only; every grant has a durable
+- /give user amount — administrators only; every grant has a durable
   interaction-ID audit entry.
 - /coins roulette wager choice [number] — 0–36, red/black/green/even/odd or exact number.
 - /coins blackjack wager — hit/stand and automatic dealer draw to 17.
