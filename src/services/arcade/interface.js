@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits, ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder } from 'discord.js';
 import { ArcadeError, DAILY_AMOUNT, DAILY_MS, format, handValue, cardLabel, multiplier, play, verifyRound, replayRound, replayAmount, canReplay } from './game.js';
 import { walletTransaction } from './store.js';
 import { renderGameArt } from './art.js';
@@ -12,20 +12,36 @@ const value=n=>format(n);
 const signed=n=>'🪙 '+(n>0?'+':'')+format(n);
 const clean=s=>String(s||'').replace(/[\r\n]/g,' ').slice(0,80);
 function frame(user,title){
- return new EmbedBuilder().setColor(COLOR).setTitle(title+'  ✧').setThumbnail(user.displayAvatarURL({size:128}))
- .setFooter({text:clean(user.username)+' · Divine Coins · no cash value'}).setTimestamp();
+ // Keep Coins presentation data independent of the bot's legacy embed styling.
+ // Only the final native Components V2 builders interact with Discord.js.
+ const data={
+  title:title+'  ✧',
+  avatar:user.displayAvatarURL?.({size:128}),
+  footer:clean(user.username)+' · Divine Coins · no cash value',
+  timestamp:Date.now(),
+  fields:[],
+ };
+ return {
+  data,
+  setDescription(description){data.description=description;return this;},
+  addFields(...fields){data.fields.push(...fields);return this;},
+  setFooter({text}){data.footer=text;return this;},
+ };
 }
 const display=content=>new TextDisplayBuilder().setContent(content);
 const smallStat=new Set(['COMMITMENT','SHA-256 COMMITMENT','REVEALED SEED','ROUND','MOVES']);
 function output(embed,components=[],art=null){
  // Use native Components V2 text displays instead of tiny legacy embed fields.
  // Heading Markdown is rendered at Discord's native heading sizes, not an image.
- const e=embed.toJSON(),container=new ContainerBuilder().setAccentColor(COLOR);
+ const e=embed.data,container=new ContainerBuilder().setAccentColor(COLOR);
  const heading=display('## ***'+e.title+'***');
- const section=new SectionBuilder().addTextDisplayComponents(heading)
-  .setThumbnailAccessory(new ThumbnailBuilder().setURL(e.thumbnail.url));
- if(e.description)section.addTextDisplayComponents(display(e.description.split('\n').map(line=>line.startsWith('> ')?line:'### '+line).join('\n')));
- container.addSectionComponents(section);
+ const header=[heading];
+ if(e.description)header.push(display(e.description.split('\n').map(line=>line.startsWith('> ')?line:'### '+line).join('\n')));
+ if(e.avatar){
+  const section=new SectionBuilder().addTextDisplayComponents(...header)
+   .setThumbnailAccessory(new ThumbnailBuilder().setURL(e.avatar));
+  container.addSectionComponents(section);
+ }else container.addTextDisplayComponents(...header);
  if(e.fields?.length){
   const stats=e.fields.map(f=>smallStat.has(f.name)
    ?'**'+f.name+'**\n'+f.value
@@ -33,8 +49,8 @@ function output(embed,components=[],art=null){
   container.addTextDisplayComponents(display(stats));
  }
  if(art)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://divine-result.png')));
- const ts=Math.floor(new Date(e.timestamp).getTime()/1000);
- container.addTextDisplayComponents(display('-# '+e.footer.text+' · <t:'+ts+':t>'));
+ const ts=Math.floor(e.timestamp/1000);
+ container.addTextDisplayComponents(display('-# '+(e.footer||'Divine Coins · virtual coins')+' · <t:'+ts+':t>'));
  // Clearing legacy content/embeds also upgrades old game messages when a player clicks.
  return {flags:MessageFlags.IsComponentsV2,content:null,embeds:[],components:[container,...components],attachments:[],...(art?{files:[{attachment:art,name:'divine-result.png'}]}:{}),allowedMentions:{parse:[]}};
 }
@@ -140,7 +156,7 @@ export function fairView(user,w){
 }
 export async function respondError(i,e){
  const payload={content:e instanceof ArcadeError?e.message:'Coins are temporarily unavailable. Try again later.',embeds:[],components:[],allowedMentions:{parse:[]}};
- if(!(e instanceof ArcadeError))console.error('[arcade]',e.message);
+ if(!(e instanceof ArcadeError))console.error('[arcade]',e.stack||e.message);
  if(i.deferred||i.replied)return i.editReply(payload);
  return i.reply({...payload,flags:MessageFlags.Ephemeral});
 }
@@ -155,6 +171,7 @@ export async function handleArcadeButton(i,client,args){
   const {wallet,result}=await walletTransaction(client,i.guildId,i.user.id,w=>action.startsWith('replay-')?replayRound(w,id,Number(rev),action):play(w,id,Number(rev),action));
   await i.editReply(gameView(i.user,wallet,result));
  }catch(e){
+  if(!(e instanceof ArcadeError))console.error('[arcade button]',e.stack||e.message);
   if(i.deferred||i.replied)return i.followUp({content:e instanceof ArcadeError?e.message:'Coins are temporarily unavailable.',flags:MessageFlags.Ephemeral});
   return respondError(i,e);
  }

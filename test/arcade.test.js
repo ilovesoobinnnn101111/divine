@@ -144,3 +144,23 @@ test('native large-heading cards fit Discord component limits with all interacti
   }
  }
 });
+
+test('Coins cards render without legacy embeds, even if global embed styling strips footers',async()=>{
+ const {EmbedBuilder}=await import('discord.js');
+ const {dailyView,giveView}=await import('../src/services/arcade/interface.js');
+ const original=EmbedBuilder.prototype.toJSON;
+ EmbedBuilder.prototype.toJSON=function(){throw new Error('Legacy embed rendering must not be invoked');};
+ try{
+  const w=funded();daily(w,Date.now());
+  for(const p of [walletView(player,w),dailyView(player,w),giveView(player,w,250,player),fairView(player,w)]){
+   assert.equal(p.flags,32768);assert.match(container(p).components.at(-1).content,/Divine Coins/);
+  }
+  let r=begin(w,'blackjack',100,{},seed,id);
+  assert.match(header(gameView(player,w,r)),/READY/);
+  r=play(w,id,r.revision,'start');
+  if(r.phase!=='done')r=play(w,id,r.revision,'stand');
+  const p=gameView(player,w,r);
+  assert.match(container(p).components.at(-1).content,/Fair nonce/);assert.equal(controls(p).at(-1).components.length,3);
+  assert.doesNotThrow(()=>walletView({id:'1',username:'No avatar'},w).components[0].toJSON());
+ }finally{EmbedBuilder.prototype.toJSON=original;}
+});
