@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { defaultWallet, daily, DAILY_MS, credit, begin, play, verifyRound, handValue, voiceCredit, GAMES, MAX_COINS } from '../src/services/arcade/game.js';
+import { gameView, walletView, fairView, canGrant } from '../src/services/arcade/interface.js';
+import command from '../src/commands/Economy/arcade.js';
+const seed='ab'.repeat(32),id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const player={id:'1',username:'Tester',displayAvatarURL:()=> 'https://example.com/avatar.png'};
+const funded=()=>({...defaultWallet(),coins:10000});
+test('daily is free, exactly 250, and has persistent cooldown',()=>{const w=defaultWallet();daily(w,100);assert.equal(w.coins,250);assert.throws(()=>daily(w,101));daily(w,100+DAILY_MS);assert.equal(w.coins,500);});
+test('amounts, active-round exclusivity, and reserve cap',()=>{const w=funded();assert.throws(()=>begin(w,'crash',-1));assert.throws(()=>begin(w,'crash',11000));const r=begin(w,'crash',100,{},seed,id);assert.equal(w.coins,9900);assert.throws(()=>begin(w,'mines',100));assert.throws(()=>credit(w,MAX_COINS));const result=play(w,id,r.revision,'abandon');assert.equal(result.phase,'cancelled');assert.equal(w.coins,10000);assert.equal(gameView(player,w,result).components.length,0);});
+test('all games settle once, deterministic proof survives JSON round trip',()=>{
+ for(const g of GAMES){const w=funded();let r=begin(w,g,100,g==='roulette'?{choice:'red'}:{},seed,id);const hash=r.hash;
+  const ready=gameView(player,w,r);assert.equal(ready.components.length,1);assert.ok(!JSON.stringify(ready).includes(seed));
+  r=play(w,id,0,'start');assert.equal(r.hash,hash);assert.throws(()=>play(w,id,0,'start'));
+  if(r.phase!=='done'){const active=gameView(player,w,r);assert.ok(active.components.length<=5);assert.ok(!JSON.stringify(active).includes(seed));r=play(w,id,r.revision,g==='blackjack'?'stand':'abandon');}
+  assert.equal(w.active,null);assert.equal(w.games,1);assert.equal(w.coins,9900+r.payout);assert.equal(w.profit,r.payout-100);assert.ok(verifyRound(JSON.parse(JSON.stringify(r))));assert.equal(verifyRound({...r,payout:r.payout+1}),false);assert.throws(()=>play(w,id,r.revision,'start'));assert.equal(gameView(player,w,r).components.length,0);
+  assert.ok(JSON.stringify(fairView(player,w)).includes('Verified'));
+ }
+});
+test('mines cashout, tower cashout and crash cashout',()=>{
+ for(const g of ['mines','towers','crash']){const w=funded();let r=begin(w,g,100,{},seed,id);r=play(w,id,0,'start');
+  if(g==='mines'){const safe=Array.from({length:20},(_,i)=>i).find(i=>!r.hazards.includes(i));r=play(w,id,r.revision,'cell'+safe);}
+  if(g==='towers'){const safe=[0,1,2,3].find(i=>!r.hazards[0].includes(i));r=play(w,id,r.revision,'tile'+safe);}
+  r=play(w,id,r.revision,'cash');assert.ok(r.payout>=100);assert.ok(verifyRound(r));
+ }
+});
+test('blackjack correctly handles soft aces',()=>{assert.equal(handValue([0,13,9]),12);assert.equal(handValue([0,12]),21);});
+test('voice credit is deduplicated, daily cap resets',()=>{const w=defaultWallet();const now=Date.UTC(2026,11,13);assert.ok(voiceCredit(w,now));assert.equal(voiceCredit(w,now+100),false);for(let i=1;i<130;i++)voiceCredit(w,now+i*60000);assert.equal(w.vcToday,120);assert.equal(w.coins,120);assert.ok(voiceCredit(w,now+86400000));assert.equal(w.vcToday,1);assert.ok(walletView(player,w,now+86400000).embeds[0].toJSON());});
+test('manifest uses 1 guild command, admin grant checks Administrator',()=>{const j=command.data.toJSON();assert.equal(j.name,'arcade');assert.equal(command.registrationScope,'guild');assert.equal(j.options.length,11);assert.equal(canGrant({memberPermissions:{has:()=>false}}),false);assert.equal(canGrant({memberPermissions:{has:()=>true}}),true);});
+test('database wallet updates are transactional and disabled without PostgreSQL',async()=>{
+ const {walletTransaction}=await import('../src/services/arcade/store.js');
+ const calls=[];let saved;
+ const conn={query:async(sql,params)=>{
+  calls.push(sql);
+  if(sql.startsWith('SELECT state'))return {rows:[{state:defaultWallet()}]};
+  if(sql.startsWith('UPDATE divine_arcade_wallets'))saved=JSON.parse(params[2]);
+  return {rows:[],rowCount:1};
+ },release(){calls.push('RELEASE');}};
+ const pool={connect:async()=>conn};
+ const client={db:{db:{pool},isAvailable:()=>true}};
+ await assert.rejects(()=>walletTransaction({db:{isAvailable:()=>false}},'g','u',()=>{}),/persistent database required/);
+ const result=await walletTransaction(client,'g','u',w=>daily(w,100));
+ assert.equal(result.wallet.coins,250);assert.equal(saved.coins,250);
+ assert.ok(calls.some(s=>s.includes('FOR UPDATE')));assert.equal(calls.at(-2),'COMMIT');
+ await assert.rejects(()=>walletTransaction(client,'g','u',()=>{throw new Error('failure');}),/failure/);
+ assert.equal(calls.at(-2),'ROLLBACK');assert.equal(calls.at(-1),'RELEASE');
+});
