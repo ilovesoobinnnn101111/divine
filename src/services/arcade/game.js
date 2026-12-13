@@ -55,6 +55,25 @@ export function begin(w,game,wager,options={},seed=randomBytes(32).toString('hex
  w.active={id,seed,hash:commitment(seed),game,wager,settings,nonce:0,revision:0,phase:'ready',moves:[],payout:0};
  return w.active;
 }
+// A finished result can be replayed exactly once; never accept an old result or an active round.
+export function replayAmount(wager,action){
+ if(action==='replay-half')return Math.floor(wager/2);
+ if(action==='replay-same')return wager;
+ if(action==='replay-double')return wager*2;
+ fail('Choose a valid replay amount.');
+}
+export function canReplay(w,r,action){
+ const amount=replayAmount(r.wager,action);
+ return r.phase==='done'&&w.last?.id===r.id&&!w.active&&w.replayedRound!==r.id&&amount>=1&&amount<=MAX_WAGER&&amount<=w.coins&&w.coins+35*amount<=MAX_COINS;
+}
+export function replayRound(w,id,revision,action){
+ const previous=w.last;
+ if(!previous||previous.id!==id||previous.revision!==revision||w.replayedRound===id||w.active)fail('This result is no longer replayable. Use /coins to open a new game.');
+ if(!canReplay(w,previous,action))fail('You do not have enough coins for this replay, or the wager exceeds the limit.');
+ const next=begin(w,previous.game,replayAmount(previous.wager,action),previous.settings);
+ w.replayedRound=id;
+ return next;
+}
 const capped=(r,m)=>Math.floor(r.wager*Math.min(36,m));
 function finish(w,r,payout,reason){
  w.active=null;credit(w,payout);w.games++;if(payout>r.wager)w.wins++;w.profit+=payout-r.wager;

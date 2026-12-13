@@ -37,3 +37,11 @@ tables are created idempotently on first use; do not use memory fallback.
 The bot database role needs CREATE TABLE permission. Existing tables and schema
 version are not changed. The guild command loader registers /coins on restart.
 Successful command embeds are public. Buttons are owner-bound and revision-checked to prevent double settlement. Old /arcade registration is retired. To validate locally: node --test test/arcade.test.js.
+
+Completed games retain three replay buttons (half, same and double wager).
+Replay starts a fresh committed round with the same game settings and requires
+the player to confirm before revealing the result. Controls are disabled when
+the amount is unaffordable or outside the wager limits. Mines and Towers show
+their revealed boards after settlement; Towers also includes a full nine-floor
+graphic because Discord only allows five button rows per message. Result embeds
+use a light lilac accent, stacked statistics and original generated game artwork.

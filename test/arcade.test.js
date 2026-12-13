@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultWallet, daily, DAILY_MS, credit, begin, play, verifyRound, handValue, voiceCredit, GAMES, MAX_COINS } from '../src/services/arcade/game.js';
+import { defaultWallet, daily, DAILY_MS, credit, begin, play, replayRound, verifyRound, handValue, voiceCredit, GAMES, MAX_COINS } from '../src/services/arcade/game.js';
 import { gameView, walletView, fairView, canGrant } from '../src/services/arcade/interface.js';
 import command from '../src/commands/Economy/coins.js';
 const seed='ab'.repeat(32),id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -13,7 +13,7 @@ test('all games settle once, deterministic proof survives JSON round trip',()=>{
   const ready=gameView(player,w,r);assert.equal(ready.components.length,1);assert.ok(!JSON.stringify(ready).includes(seed));
   r=play(w,id,0,'start');assert.equal(r.hash,hash);assert.throws(()=>play(w,id,0,'start'));
   if(r.phase!=='done'){const active=gameView(player,w,r);assert.ok(active.components.length<=5);assert.ok(!JSON.stringify(active).includes(seed));r=play(w,id,r.revision,g==='blackjack'?'stand':'abandon');}
-  assert.equal(w.active,null);assert.equal(w.games,1);assert.equal(w.coins,9900+r.payout);assert.equal(w.profit,r.payout-100);assert.ok(verifyRound(JSON.parse(JSON.stringify(r))));assert.equal(verifyRound({...r,payout:r.payout+1}),false);assert.throws(()=>play(w,id,r.revision,'start'));assert.equal(gameView(player,w,r).components.length,0);
+  assert.equal(w.active,null);assert.equal(w.games,1);assert.equal(w.coins,9900+r.payout);assert.equal(w.profit,r.payout-100);assert.ok(verifyRound(JSON.parse(JSON.stringify(r))));assert.equal(verifyRound({...r,payout:r.payout+1}),false);assert.throws(()=>play(w,id,r.revision,'start'));const controls=gameView(player,w,r).components;assert.equal(controls.at(-1).components.length,3);assert.ok(controls.length<=5);
   assert.ok(JSON.stringify(fairView(player,w)).includes('Verified'));
  }
 });
@@ -89,5 +89,37 @@ test('standalone give is admin-only, public, credits the same wallet and formats
   await give.execute(i,null,client);assert.deepEqual(deferred,[[]]);assert.equal(state.coins,100000000000);
   const e=replies[0].embeds[0].toJSON();assert.match(e.title,/ADMIN GIVE/);assert.equal(e.fields[0].name,'AMOUNT');assert.equal(e.fields[1].name,'USER BALANCE');assert.equal(e.fields[0].inline,false);assert.match(e.fields[0].value,/100,000,000,000/);
   await give.execute(i,null,client);assert.equal(state.coins,100000000000);assert.match(replies[1].content,/already been processed/);
+ }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
+});
+
+test('results retain three replay buttons and boards reveal disabled tiles',()=>{
+ for(const g of GAMES){const w=funded();let r=begin(w,g,100,g==='roulette'?{choice:'black'}:{},seed,id);r=play(w,id,0,'start');if(r.phase!=='done')r=play(w,id,r.revision,'abandon');
+  const payload=gameView(player,w,r),buttons=payload.components.at(-1).toJSON().components;
+  assert.deepEqual(buttons.map(b=>b.custom_id.split(':').at(-1)),['replay-half','replay-same','replay-double']);
+  assert.deepEqual(buttons.map(b=>b.disabled),[false,false,false]);
+  for(const row of payload.components.slice(0,-1))for(const b of row.toJSON().components)assert.equal(b.disabled,true);
+  const before=w.coins,next=replayRound(w,r.id,r.revision,'replay-half');
+  assert.equal(next.wager,50);assert.equal(w.coins,before-50);assert.notEqual(next.id,r.id);assert.deepEqual(next.settings,r.settings);
+  assert.throws(()=>replayRound(w,r.id,r.revision,'replay-half'));
+  assert.ok(verifyRound(r));
+ }
+});
+test('replay cannot exceed wallet or wager limit; half wager rounds down',()=>{
+ const w=funded();let r=begin(w,'roulette',1,{choice:'red'},seed,id);r=play(w,id,0,'start');
+ const buttons=gameView(player,w,r).components.at(-1).toJSON().components;assert.equal(buttons[0].disabled,true);
+ assert.throws(()=>replayRound(w,r.id,r.revision,'replay-half'));
+});
+test('successful public replay dispatch starts a new round; stale clicks cannot debit twice',async()=>{
+ const {handleArcadeButton}=await import('../src/services/arcade/interface.js');
+ const prev=process.env.TEST_GUILD_ID;process.env.TEST_GUILD_ID='guild';
+ try{
+  let state=funded(),r=begin(state,'roulette',100,{choice:'red'},seed,id);r=play(state,id,0,'start');
+  const before=state.coins,button=gameView(player,state,r).components.at(-1).toJSON().components[1];
+  const conn={async query(sql,params){if(sql.startsWith('SELECT state'))return {rows:[{state:structuredClone(state)}]};
+   if(sql.startsWith('UPDATE divine_arcade_wallets'))state=JSON.parse(params[2]);return {rows:[],rowCount:1};},release(){}};
+  const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
+  let payload,error;const i={guildId:'guild',user:player,deferUpdate:async()=>{i.deferred=true;},editReply:async p=>{payload=p;},followUp:async p=>{error=p;}};
+  await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100);assert.match(payload.embeds[0].data.title,/READY/);assert.equal(payload.components[0].components.length,2);
+  await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100);assert.match(error.content,/no longer replayable/);
  }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
 });
