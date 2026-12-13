@@ -15,6 +15,7 @@ export const ICONS={
  half:{fallback:'⬇️',aliases:['half','arrowdown','arrow_down','downarrow']},
  double:{fallback:'⬆️',aliases:['double','arrowup','arrow_up','uparrow']},
 };
+const EXACT_COIN={id:'1581529966770659400',name:'0001_asulacoin',animated:false};
 const ownedName=k=>'divine_'+k;
 const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function usable(e){return e&&e.available!==false&&(!e.roles?.cache||e.roles.cache.size===0);}
@@ -24,6 +25,7 @@ export function findIcon(guild,key){
  let overrides={};try{overrides=JSON.parse(process.env.DIVINE_COINS_EMOJIS||'{}')||{};}catch{}
  const preferred=overrides[key]&&cache.get(String(overrides[key]));
  if(usable(preferred))return preferred;
+ if(key==='coin'&&usable(cache.get(EXACT_COIN.id)))return cache.get(EXACT_COIN.id);
  const candidates=[...cache.values()].filter(usable);
  for(const alias of [...spec.aliases,ownedName(key)]){
   const match=candidates.find(e=>norm(e.name)===norm(alias));if(match)return match;
@@ -31,7 +33,7 @@ export function findIcon(guild,key){
  return null;
 }
 export function iconText(guild,key){
- const e=findIcon(guild,key);return e?'<'+(e.animated?'a':'')+':'+e.name+':'+e.id+'>':ICONS[key]?.fallback||'';
+ const e=key==='coin'?EXACT_COIN:findIcon(guild,key);return e?'<'+(e.animated?'a':'')+':'+e.name+':'+e.id+'>':ICONS[key]?.fallback||'';
 }
 export function iconButton(guild,key){
  const e=findIcon(guild,key);return e?{id:e.id,name:e.name,animated:!!e.animated}:{name:ICONS[key].fallback};
@@ -96,6 +98,7 @@ export async function setupCoinEmojis(guild){
   await guild.emojis.fetch();
   const results=[];
   for(const key of Object.keys(ICONS)){
+   if(key==='coin'){results.push({key,status:'configured',emoji:iconText(guild,key)});continue;}
    const existing=findIcon(guild,key);
    if(existing){results.push({key,status:'reused',emoji:iconText(guild,key)});continue;}
    try{

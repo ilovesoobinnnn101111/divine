@@ -50,13 +50,14 @@ async function handlePrefixCommand(message, client) {
   try {
     const guildConfig = await getGuildConfig(client, message.guild.id);
     const prefix = guildConfig?.prefix || getCommandPrefix();
-    const parsed = parsePrefixCommand(message.content, prefix);
+    const parsed = parsePrefixCommand(message.content, /^\.r(?:\s|$)/i.test(message.content) ? '.' : prefix);
     
     if (!parsed) {
       return; 
     }
 
     let { commandName, args } = parsed;
+    if (commandName === 'r' && args.length > 2) args = [args[0], args.slice(1).join(' ')];
     const musicPrefixShortcut = commandName.toLowerCase();
     const MUSIC_PREFIX_SHORTCUTS = new Set(['leave', 'pause', 'resume', 'skip', 'stop', 'volume']);
     if (MUSIC_PREFIX_SHORTCUTS.has(musicPrefixShortcut)) {

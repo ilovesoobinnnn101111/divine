@@ -75,15 +75,16 @@ export function renderGameArt(r){
   if(done){const label=r.reason==='Bust'?'BUST':r.payout>r.wager?'WIN':r.payout===r.wager?'PUSH':'LOSS';rounded(455,285,126,24,6,r.payout>r.wager?0x306f5a:r.payout===r.wager?0x4a4e65:0xa83e62);center(label,518,290,3,C.white);}
   line(36,170,604,170,C.gold,1);
  }else if(r.game==='crash'){
-  const crashed=done&&r.reason==='Crashed',value=(crashed?r.crashAt:r.step)/100;
+  const crashed=done&&r.reason==='Crashed',cashed=done&&r.reason==='Cashed out',value=(crashed||cashed?r.crashAt:r.step)/100;
   const max=Math.max(2,Math.ceil(value));rounded(22,24,596,292,11,0x24243f);
   for(let i=0;i<=4;i++){const y=276-i*53;line(72,y,595,y,0x41425b,1);text((1+(max-1)*i/4).toFixed(1)+'X',33,y-4,2,0xb5b5c9);}
   for(let i=0;i<=6;i++){let x=72+i*87;line(x,64,x,276,0x363951,1);}
-  const steps=Math.max(1,Math.round((r.step-100)/25)),points=Array.from({length:steps+1},(_,i)=>Math.min(value,1+i*.25));
+  const steps=Math.max(1,Math.ceil((value*100-100)/25)),points=Array.from({length:steps+1},(_,i)=>Math.min(value,1+i*.25));
   let px=72,py=276;
   for(let i=1;i<points.length;i++){const x=72+i/Math.max(steps,4)*520,y=276-(points[i]-1)/(max-1)*212;line(px,py,x,y,crashed?C.red:C.pink,4);px=x;py=y;}
-  disk(px,py,7,C.gold);center(value.toFixed(2)+'X',320,37,9,crashed?C.red:C.white);
-  center(crashed?'CRASHED':done?'CASHED OUT':'FLIGHT',320,90,3,crashed?C.red:C.gold);
+  disk(px,py,7,C.gold);if(cashed){const collected=r.step/100;const cx=72+Math.round((collected-1)*4)/Math.max(steps,4)*520,cy=276-(collected-1)/(max-1)*212;disk(cx,cy,7,C.green);}
+  center(value.toFixed(2)+'X',320,37,9,(crashed||cashed)?C.red:C.white);
+  center(cashed?'CASHED OUT '+(r.step/100).toFixed(2)+'X':crashed?'CRASHED':done?'FINISHED':'FLIGHT',320,90,3,cashed?C.green:crashed?C.red:C.gold);
 
  }else{
   const tower=r.game==='towers',rows=tower?9:4,cols=tower?4:5;

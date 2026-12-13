@@ -38,15 +38,16 @@ export default {data,slashOnly:true,registrationScope:'guild',
    await i.deferReply();
    const {wallet,result}=await walletTransaction(client,i.guildId,i.user.id,w=>{
     if(sub==='daily')return daily(w);
-    if(sub==='resume'){if(!w.active)throw new ArcadeError('You have no unfinished round.');return w.active;}
+    if(sub==='resume'){if(!w.active)throw new ArcadeError('You have no unfinished round.');return w.active.phase==='ready'?play(w,w.active.id,w.active.revision,'start'):w.active;}
     if(sub==='abandon'){if(!w.active)throw new ArcadeError('You have no unfinished round.');return play(w,w.active.id,w.active.revision,'abandon');}
     if(GAMES.includes(sub)){
      const o=i.options;
-     return begin(w,sub,o.getInteger('wager',true),{
+     const r=begin(w,sub,o.getInteger('wager',true),{
       ...(sub==='roulette'?{choice:o.getString('choice'),number:o.getInteger('number')}:{}),
       ...(sub==='mines'?{mines:o.getInteger('mines')??3}:{}),
       ...(sub==='towers'?{difficulty:o.getString('difficulty')??'easy'}:{})
      });
+     return play(w,r.id,r.revision,'start');
     }
    });
    if(sub==='daily')return i.editReply(dailyView(i.user,wallet,i.guild));

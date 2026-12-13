@@ -104,7 +104,7 @@ test('results retain three replay buttons and boards reveal disabled tiles',()=>
   assert.deepEqual(buttons.map(b=>b.disabled),[false,false,false]);
   for(const row of controls(payload).slice(0,-1))for(const b of row.toJSON().components)assert.equal(b.disabled,true);
   const before=w.coins,next=replayRound(w,r.id,r.revision,'replay-half');
-  assert.equal(next.wager,50);assert.equal(w.coins,before-50);assert.notEqual(next.id,r.id);assert.deepEqual(next.settings,r.settings);
+  assert.equal(next.wager,50);assert.equal(w.coins,before-50+(next.phase==='done'?next.payout:0));assert.notEqual(next.id,r.id);assert.deepEqual(next.settings,r.settings);
   assert.throws(()=>replayRound(w,r.id,r.revision,'replay-half'));
   assert.ok(verifyRound(r));
  }
@@ -124,8 +124,8 @@ test('successful public replay dispatch starts a new round; stale clicks cannot 
    if(sql.startsWith('UPDATE divine_arcade_wallets'))state=JSON.parse(params[2]);return {rows:[],rowCount:1};},release(){}};
   const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
   let payload,error;const i={guildId:'guild',user:player,deferUpdate:async()=>{i.deferred=true;},editReply:async p=>{payload=p;},followUp:async p=>{error=p;}};
-  await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100);assert.match(header(payload),/READY/);assert.equal(controls(payload)[0].components.length,2);
-  await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100);assert.match(error.content,/no longer replayable/);
+  await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100+state.last.payout);assert.match(header(payload),/RESULT/);assert.equal(controls(payload)[0].components.length,3);const settled=state.coins;
+  await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,settled);assert.match(error.content,/no longer replayable/);
  }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
 });
 
@@ -137,7 +137,7 @@ test('native large-heading cards fit Discord component limits with all interacti
    if(phase==='done'&&r.phase!=='done')r=play(w,id,r.revision,'abandon');
    const p=gameView(player,w,r),json=p.components.map(c=>c.toJSON());
    assert.equal(p.flags,32768);assert.deepEqual(p.embeds,[]);assert.equal(p.content,null);
-   assert.match(header(p),/^## /);assert.match(stats(p),/### 🪙 /);
+   assert.match(header(p),/^## /);assert.match(stats(p),/<:0001_asulacoin:1581529966770659400>/);
    assert.equal(container(p).components[0].accessory.type,11);
    assert.ok(json.reduce((n,c)=>n+countComponents(c),0)<=40);
    assert.ok(controls(p).length<=5);
@@ -172,10 +172,10 @@ test('server emoji lookup respects animated icons, explicit IDs and restricted e
   ['2',{id:'2',name:'divine_coin'}],
   ['3',{id:'3',name:'gem',roles:{cache:new Map([['role',{}]])}}],
  ])}};
- assert.equal(iconText(guild,'coin'),'<a:goldcoin:1>');assert.equal(iconText(guild,'gem'),'💎');
+ assert.equal(iconText(guild,'coin'),'<:0001_asulacoin:1581529966770659400>');assert.equal(iconText(guild,'gem'),'💎');
  assert.deepEqual(iconButton(guild,'coin'),{id:'1',name:'goldcoin',animated:true});
  const old=process.env.DIVINE_COINS_EMOJIS;process.env.DIVINE_COINS_EMOJIS='{"coin":"2"}';
- try{assert.match(decorateText(guild,'🪙 100'),/<:divine_coin:2>/);}finally{if(old===undefined)delete process.env.DIVINE_COINS_EMOJIS;else process.env.DIVINE_COINS_EMOJIS=old;}
+ try{assert.match(decorateText(guild,'🪙 100'),/<:0001_asulacoin:1581529966770659400>/);}finally{if(old===undefined)delete process.env.DIVINE_COINS_EMOJIS;else process.env.DIVINE_COINS_EMOJIS=old;}
 });
 test('all original emoji PNGs are transparent 128px, setup only creates missing icons and can be rerun',async()=>{
  const {ICONS,renderEmoji,setupCoinEmojis}=await import('../src/services/arcade/emojis.js');
@@ -185,15 +185,15 @@ test('all original emoji PNGs are transparent 128px, setup only creates missing 
  }
  const cache=new Map([['1',{id:'1',name:'coin'}]]);let creates=0;
  const guild={id:'guild',emojis:{cache,fetch:async()=>cache,create:async({name,attachment})=>{assert.ok(Buffer.isBuffer(attachment));const e={id:String(++creates+1),name};cache.set(e.id,e);return e;}}};
- const results=await setupCoinEmojis(guild);assert.equal(results.length,12);assert.equal(results[0].status,'reused');assert.equal(creates,11);
- assert.ok((await setupCoinEmojis(guild)).every(r=>r.status==='reused'));assert.equal(creates,11);
+ const results=await setupCoinEmojis(guild);assert.equal(results.length,12);assert.equal(results[0].status,'configured');assert.equal(creates,11);
+ assert.ok((await setupCoinEmojis(guild)).every(r=>r.status==='reused'||r.status==='configured'));assert.equal(creates,11);
  const fallback={id:'full',emojis:{cache:new Map(),fetch:async()=>{},create:async()=>{throw Object.assign(new Error('Full'),{code:30008});}}};
- assert.ok((await setupCoinEmojis(fallback)).every(r=>r.status==='unavailable'&&r.reason==='emoji slots full'));
+ assert.ok((await setupCoinEmojis(fallback)).slice(1).every(r=>r.status==='unavailable'&&r.reason==='emoji slots full'));
 });
 test('large Coins cards and replay buttons actually send guild custom emoji IDs',()=>{
  const cache=new Map([['100',{id:'100',name:'coin',animated:true}],['101',{id:'101',name:'blackjack'}],['102',{id:'102',name:'half'}]]);
  const guild={emojis:{cache}},w=funded();
- assert.match(stats(walletView(player,w,Date.now(),guild)),/<a:coin:100>/);
+ assert.match(stats(walletView(player,w,Date.now(),guild)),/<:0001_asulacoin:1581529966770659400>/);
  let r=begin(w,'blackjack',100,{},seed,id);
  const ready=gameView(player,w,r,guild);
  assert.match(header(ready),/<:blackjack:101>/);
@@ -210,6 +210,47 @@ test('emoji installation is gated to administrators and never enters wallet tran
   const guild={id:'guild',emojis:{cache,fetch:async()=>cache,create:async({name})=>{const e={name,id:String(++n)};cache.set(e.id,e);return e;}}};
   const i={guildId:'guild',guild,user:player,memberPermissions:{has:()=>false},options:{getSubcommand:()=> 'setupemojis'},reply:async p=>denied=p,deferReply:async p=>deferral=p,editReply:async p=>reply=p};
   await command.execute(i,null,null);assert.match(denied.content,/administrators/);assert.equal(n,0);
-  i.memberPermissions.has=()=>true;await command.execute(i,null,null);assert.equal(n,12);assert.equal(deferral.flags,64);assert.match(reply.content,/created/);
+  i.memberPermissions.has=()=>true;await command.execute(i,null,null);assert.equal(n,11);assert.equal(deferral.flags,64);assert.match(reply.content,/created/);
  }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
+});
+
+test('new slash rounds skip the ready confirmation and reserve coins only once',async()=>{
+ const prev=process.env.TEST_GUILD_ID;process.env.TEST_GUILD_ID='guild';
+ try{
+  let state=funded(),payload;const conn={async query(sql,params){if(sql.startsWith('SELECT state'))return {rows:[{state:structuredClone(state)}]};if(sql.startsWith('UPDATE divine_arcade_wallets'))state=JSON.parse(params[2]);return {rows:[],rowCount:1};},release(){}};
+  const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
+  const i={guildId:'guild',user:player,options:{getSubcommand:()=> 'mines',getInteger:k=>k==='wager'?100:3},deferReply:async()=>{i.deferred=true},editReply:async p=>payload=p};
+  await command.execute(i,null,client);assert.equal(state.active.phase,'playing');assert.equal(state.coins,9900);assert.equal(controls(payload).length,5);assert.doesNotMatch(header(payload),/READY/);
+ }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
+});
+test('donation locks both wallets in ordered transaction, preserves game stats and rejects duplicate or unaffordable transfers',async()=>{
+ const {donateCoins}=await import('../src/services/arcade/store.js');
+ const initial={a:{...funded(),coins:400},b:{...funded(),coins:100}};
+ let state=structuredClone(initial),audit=new Set(),snapshot,locks=[];
+ const conn={async query(sql,p){
+  if(sql==='BEGIN'){snapshot=[structuredClone(state),new Set(audit)];}
+  if(sql==='ROLLBACK'&&snapshot){[state,audit]=snapshot;}
+  if(sql.startsWith('SELECT state')){locks.push(p[1]);return {rows:[{state:structuredClone(state[p[1]])}]};}
+  if(sql.startsWith('INSERT INTO divine_arcade_donations')){if(audit.has(p[0]))return {rowCount:0};audit.add(p[0]);return {rowCount:1};}
+  if(sql.startsWith('UPDATE divine_arcade_wallets'))state[p[1]]=JSON.parse(p[2]);return {rows:[],rowCount:1};
+ },release(){}};
+ const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
+ const result=await donateCoins(client,'guild','b','a',50,'one');assert.deepEqual(locks,['a','b']);assert.equal(result.senderWallet.coins,50);assert.equal(result.recipientWallet.coins,450);
+ assert.equal(state.a.games,0);assert.equal(state.b.profit,0);
+ await assert.rejects(()=>donateCoins(client,'guild','b','a',50,'one'),/already been processed/);
+ await assert.rejects(()=>donateCoins(client,'guild','b','a',999,'two'),/enough/);
+ await assert.rejects(()=>donateCoins(client,'guild','a','a',1,'three'),/yourself/);
+ assert.equal(state.a.coins,450);assert.equal(state.b.coins,50);
+});
+test('role toggle adds or removes exact role with permission and hierarchy guards',async()=>{
+ const {default:cmd}=await import('../src/commands/Moderation/r.js');
+ const {PermissionFlagsBits}=await import('discord.js');
+ const role={id:'123456789012345678',name:'Dictator',managed:false,editable:true,permissions:0n};
+ const cache=new Map(),highest={comparePositionTo:()=>1};
+ const target={id:'target',manageable:true,roles:{highest,cache,add:async id=>cache.set(id,role),remove:async id=>cache.delete(id)}};
+ let response;const guild={id:'guild',ownerId:'owner',roles:{fetch:async()=>new Map([[role.id,role]])},members:{me:{permissions:{has:()=>true}},fetch:async()=>target}};
+ const i={guild,member:{id:'actor',roles:{highest},permissions:{has:()=>true}},options:{getUser:()=>({id:'target'}),getString:()=> 'dictator'},reply:async p=>response=p};
+ await cmd.execute(i);assert.ok(cache.has(role.id));assert.match(response.embeds[0].description,/Added/);assert.match(response.embeds[0].description,/1581530056809779290/);
+ await cmd.execute(i);assert.ok(!cache.has(role.id));assert.match(response.embeds[0].description,/Removed/);
+ i.member.permissions.has=()=>false;await cmd.execute(i);assert.match(response.embeds[0].description,/Manage Roles/);assert.ok(!cache.has(role.id));
 });

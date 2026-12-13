@@ -20,7 +20,7 @@ export function voiceCredit(w,now=Date.now()){
  w.vcBucket=bucket;w.vcToday++;credit(w,1);return true;
 }
 // HMAC-SHA256 counter stream, rejection sampling avoids modulo bias.
-// The seed is committed before the first reveal and disclosed only when finished.
+// The seed hash is computed before the first draw; the seed is disclosed only when finished.
 export function randomInt(round,max){
  const ceiling=2**32-(2**32%max);
  while(true){
@@ -72,7 +72,7 @@ export function replayRound(w,id,revision,action){
  if(!canReplay(w,previous,action))fail('You do not have enough coins for this replay, or the wager exceeds the limit.');
  const next=begin(w,previous.game,replayAmount(previous.wager,action),previous.settings);
  w.replayedRound=id;
- return next;
+ return play(w,next.id,next.revision,'start');
 }
 const capped=(r,m)=>Math.floor(r.wager*Math.min(36,m));
 function finish(w,r,payout,reason){

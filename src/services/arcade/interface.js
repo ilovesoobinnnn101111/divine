@@ -7,10 +7,10 @@ export const configuredGuild=()=> (process.env.TEST_GUILD_ID||process.env.GUILD_
 export const allowed=i=>!!i.guildId&&i.guildId===configuredGuild();
 const NAME={roulette:'Roulette',blackjack:'Blackjack',mines:'Mines',towers:'Towers',crash:'Crash'};
 const COLOR=0xF2F0F4;
-const coin=n=>'🪙 '+format(n);
+const coin=n=>'🪙 `'+format(n)+'`';
 const stat=(name,value,inline=false)=>({name:name.toUpperCase(),value:String(value),inline});
-const value=n=>format(n);
-const signed=n=>'🪙 '+(n>0?'+':'')+format(n);
+const value=n=>'`'+format(n)+'`';
+const signed=n=>'🪙 `'+(n>=0?'+':'')+format(n)+'`';
 const clean=s=>String(s||'').replace(/[\r\n]/g,' ').slice(0,80);
 function frame(user,title,guild,icon='coin'){
  // Keep Coins presentation data independent of the bot's legacy embed styling.
@@ -37,7 +37,7 @@ function output(embed,components=[],art=null){
  const e=embed.data,container=new ContainerBuilder().setAccentColor(COLOR);
  const heading=display('## ***'+e.title+'*** '+iconText(e.guild,e.icon));
  const header=[heading];
- if(e.description)header.push(display(decorateText(e.guild,e.description).split('\n').map(line=>line.startsWith('> ')?line:'### '+line).join('\n')));
+ if(e.description)header.push(display(decorateText(e.guild,e.description).split('\n').map(line=>line.startsWith('> ')?line:line).join('\n')));
  if(e.avatar){
   const section=new SectionBuilder().addTextDisplayComponents(...header)
    .setThumbnailAccessory(new ThumbnailBuilder().setURL(e.avatar));
@@ -46,7 +46,7 @@ function output(embed,components=[],art=null){
  if(e.fields?.length){
   const stats=e.fields.map(f=>smallStat.has(f.name)
    ?'**'+f.name+'**\n'+f.value
-   :'**'+f.name+'**\n### '+f.value.replaceAll('`','')).join('\n\n');
+   :'**'+f.name+'**\n> '+f.value).join('\n');
   container.addTextDisplayComponents(display(decorateText(e.guild,stats)));
  }
  if(art)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://divine-result.png')));
@@ -56,7 +56,7 @@ function output(embed,components=[],art=null){
  return {flags:MessageFlags.IsComponentsV2,content:null,embeds:[],components:[container,...components],attachments:[],...(art?{files:[{attachment:art,name:'divine-result.png'}]}:{}),allowedMentions:{parse:[]}};
 }
 export function walletView(user,w,now=Date.now(),guild){
- const embed=frame(user,'BALANCE',guild).setDescription('🪙 **Wallet**')
+ const embed=frame(user,'BALANCE',guild).setDescription('🪙 **'+clean(user.username)+'’s wallet**')
  .addFields(stat('Balance',coin(w.coins)),stat('Games',value(w.games),true),stat('Wins',value(w.wins),true),
  stat('Profit',signed(w.profit)+(w.profit<0?' 🔴':w.profit>0?' 🟢':'')),stat('VC today',coin(w.vcDay===new Date(now).toISOString().slice(0,10)?w.vcToday:0)));
  return output(embed);
@@ -142,9 +142,9 @@ export function gameView(user,w,r,guild){
   components.push(...towerRows(r,done));
   if(!done)components.push(row(makeButton(r,'cash','Cash out '+format(Math.floor(r.wager*Math.min(36,multiplier(r)))),ButtonStyle.Success,r.floor===0)));
  }else if(r.game==='crash'){
-  const crashed=done&&r.reason==='Crashed',point=(crashed?r.crashAt:r.step)/100;
-  embed.setDescription('**'+(crashed?'💥 Flight ended at ':done?'Collected at ':'🚀 Current multiplier: ')+point.toFixed(2)+'×'+(done?'.':'')+'**');
-  embed.addFields(bet,stat('Cashed out',done&&r.payout>0?'`'+(r.step/100).toFixed(2)+'×`':'—'),stat(done?'Crash point':'Multiplier',crashed?'`'+point.toFixed(2)+'×`':done?'Not reached':'`'+point.toFixed(2)+'×`'));
+  const crashed=done&&r.reason==='Crashed',cashed=done&&r.reason==='Cashed out',point=(crashed?r.crashAt:r.step)/100;
+  embed.setDescription(cashed?'**Collected at '+(r.step/100).toFixed(2)+'× · '+coin(r.payout)+'**\n💥 Flight ended at '+(r.crashAt/100).toFixed(2)+'×.':'**'+(crashed?'💥 Flight ended at ':done?'Flight closed at ':'🚀 Current multiplier: ')+point.toFixed(2)+'×'+(done?'.':'')+'**');
+  embed.addFields(bet,stat('Cashed out',done&&r.payout>0?'`'+(r.step/100).toFixed(2)+'×`':'—'),stat(done?'Crash point':'Multiplier',done?'`'+(r.crashAt/100).toFixed(2)+'×`':'`'+point.toFixed(2)+'×`'));
   if(!done)components.push(row(makeButton(r,'next','Advance +0.25×',ButtonStyle.Primary,false,'crash'),makeButton(r,'cash','Cash out '+format(Math.floor(r.wager*multiplier(r))),ButtonStyle.Success)));
  }
  if(done){
@@ -153,6 +153,10 @@ export function gameView(user,w,r,guild){
   components.push(replayRow(w,r));
  }else embed.addFields(balance,stat('Commitment','`'+r.hash+'`'));
  return output(embed,components,renderGameArt(r));
+}
+export function donationView(sender,recipient,amount,senderWallet,recipientWallet,guild){
+ return output(frame(sender,'DONATION',guild).setDescription('🪙 **<@'+sender.id+'> donated to <@'+recipient.id+'>.**')
+ .addFields(stat('Amount',coin(amount)),stat('Your balance',coin(senderWallet.coins)),stat('Their balance',coin(recipientWallet.coins))));
 }
 export function fairView(user,w,guild){
  const r=w.last;
