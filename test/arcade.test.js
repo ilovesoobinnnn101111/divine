@@ -31,7 +31,7 @@ test('mines cashout, tower cashout and crash cashout',()=>{
 });
 test('blackjack correctly handles soft aces',()=>{assert.equal(handValue([0,13,9]),12);assert.equal(handValue([0,12]),21);});
 test('voice credit is deduplicated, daily cap resets',()=>{const w=defaultWallet();const now=Date.UTC(2026,11,13);assert.ok(voiceCredit(w,now));assert.equal(voiceCredit(w,now+100),false);for(let i=1;i<130;i++)voiceCredit(w,now+i*60000);assert.equal(w.vcToday,120);assert.equal(w.coins,120);assert.ok(voiceCredit(w,now+86400000));assert.equal(w.vcToday,1);assert.ok(container(walletView(player,w,now+86400000)));});
-test('manifest uses 1 guild command, admin grant checks Administrator',()=>{const j=command.data.toJSON();assert.equal(j.name,'coins');assert.equal(command.registrationScope,'guild');assert.equal(j.options.length,9);assert.ok(!j.options.some(o=>o.name==='give'));assert.ok(!j.options.some(o=>o.name==='balance'));assert.equal(canGrant({memberPermissions:{has:()=>false}}),false);assert.equal(canGrant({memberPermissions:{has:()=>true}}),true);});
+test('manifest uses 1 guild command, admin grant checks Administrator',()=>{const j=command.data.toJSON();assert.equal(j.name,'coins');assert.equal(command.registrationScope,'guild');assert.equal(j.options.length,10);assert.ok(!j.options.some(o=>o.name==='give'));assert.ok(!j.options.some(o=>o.name==='balance'));assert.equal(canGrant({memberPermissions:{has:()=>false}}),false);assert.equal(canGrant({memberPermissions:{has:()=>true}}),true);});
 test('database wallet updates are transactional and disabled without PostgreSQL',async()=>{
  const {walletTransaction}=await import('../src/services/arcade/store.js');
  const calls=[];let saved;
@@ -163,4 +163,53 @@ test('Coins cards render without legacy embeds, even if global embed styling str
   assert.match(container(p).components.at(-1).content,/Fair nonce/);assert.equal(controls(p).at(-1).components.length,3);
   assert.doesNotThrow(()=>walletView({id:'1',username:'No avatar'},w).components[0].toJSON());
  }finally{EmbedBuilder.prototype.toJSON=original;}
+});
+
+test('server emoji lookup respects animated icons, explicit IDs and restricted emoji fallbacks',async()=>{
+ const {iconText,iconButton,decorateText}=await import('../src/services/arcade/emojis.js');
+ const guild={emojis:{cache:new Map([
+  ['1',{id:'1',name:'goldcoin',animated:true,available:true}],
+  ['2',{id:'2',name:'divine_coin'}],
+  ['3',{id:'3',name:'gem',roles:{cache:new Map([['role',{}]])}}],
+ ])}};
+ assert.equal(iconText(guild,'coin'),'<a:goldcoin:1>');assert.equal(iconText(guild,'gem'),'💎');
+ assert.deepEqual(iconButton(guild,'coin'),{id:'1',name:'goldcoin',animated:true});
+ const old=process.env.DIVINE_COINS_EMOJIS;process.env.DIVINE_COINS_EMOJIS='{"coin":"2"}';
+ try{assert.match(decorateText(guild,'🪙 100'),/<:divine_coin:2>/);}finally{if(old===undefined)delete process.env.DIVINE_COINS_EMOJIS;else process.env.DIVINE_COINS_EMOJIS=old;}
+});
+test('all original emoji PNGs are transparent 128px, setup only creates missing icons and can be rerun',async()=>{
+ const {ICONS,renderEmoji,setupCoinEmojis}=await import('../src/services/arcade/emojis.js');
+ for(const key of Object.keys(ICONS)){
+  const art=renderEmoji(key);assert.equal(art.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(art.readUInt32BE(16),128);assert.equal(art.readUInt32BE(20),128);assert.equal(art[25],6);assert.ok(art.length<256000);
+ }
+ const cache=new Map([['1',{id:'1',name:'coin'}]]);let creates=0;
+ const guild={id:'guild',emojis:{cache,fetch:async()=>cache,create:async({name,attachment})=>{assert.ok(Buffer.isBuffer(attachment));const e={id:String(++creates+1),name};cache.set(e.id,e);return e;}}};
+ const results=await setupCoinEmojis(guild);assert.equal(results.length,12);assert.equal(results[0].status,'reused');assert.equal(creates,11);
+ assert.ok((await setupCoinEmojis(guild)).every(r=>r.status==='reused'));assert.equal(creates,11);
+ const fallback={id:'full',emojis:{cache:new Map(),fetch:async()=>{},create:async()=>{throw Object.assign(new Error('Full'),{code:30008});}}};
+ assert.ok((await setupCoinEmojis(fallback)).every(r=>r.status==='unavailable'&&r.reason==='emoji slots full'));
+});
+test('large Coins cards and replay buttons actually send guild custom emoji IDs',()=>{
+ const cache=new Map([['100',{id:'100',name:'coin',animated:true}],['101',{id:'101',name:'blackjack'}],['102',{id:'102',name:'half'}]]);
+ const guild={emojis:{cache}},w=funded();
+ assert.match(stats(walletView(player,w,Date.now(),guild)),/<a:coin:100>/);
+ let r=begin(w,'blackjack',100,{},seed,id);
+ const ready=gameView(player,w,r,guild);
+ assert.match(header(ready),/<:blackjack:101>/);
+ assert.equal(controls(ready)[0].toJSON().components[0].emoji.id,'101');
+ r=play(w,id,r.revision,'start');if(r.phase!=='done')r=play(w,id,r.revision,'stand');
+ const buttons=controls(gameView(player,w,r,guild)).at(-1).toJSON().components;
+ assert.equal(buttons[0].emoji.id,'102');assert.equal(buttons[1].emoji.id,'101');
+});
+test('emoji installation is gated to administrators and never enters wallet transaction',async()=>{
+ const prev=process.env.TEST_GUILD_ID;process.env.TEST_GUILD_ID='guild';
+ try{
+  let denied,reply,deferral;
+  const cache=new Map();let n=0;
+  const guild={id:'guild',emojis:{cache,fetch:async()=>cache,create:async({name})=>{const e={name,id:String(++n)};cache.set(e.id,e);return e;}}};
+  const i={guildId:'guild',guild,user:player,memberPermissions:{has:()=>false},options:{getSubcommand:()=> 'setupemojis'},reply:async p=>denied=p,deferReply:async p=>deferral=p,editReply:async p=>reply=p};
+  await command.execute(i,null,null);assert.match(denied.content,/administrators/);assert.equal(n,0);
+  i.memberPermissions.has=()=>true;await command.execute(i,null,null);assert.equal(n,12);assert.equal(deferral.flags,64);assert.match(reply.content,/created/);
+ }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
 });

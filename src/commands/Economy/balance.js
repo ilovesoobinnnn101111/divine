@@ -13,7 +13,7 @@ export default {
    if(user.bot)throw new ArcadeError('Bots do not have coin balances.');
    await i.deferReply();
    const {wallet}=await walletTransaction(client,i.guildId,user.id,()=>{});
-   return i.editReply(walletView(user,wallet));
+   return i.editReply(walletView(user,wallet,Date.now(),i.guild));
   }catch(e){return respondError(i,e);}
  }
 };

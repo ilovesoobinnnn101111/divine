@@ -21,7 +21,7 @@ export default {
     if(!audit.rowCount)throw new ArcadeError('This grant has already been processed.');
     credit(w,amount);
    });
-   return i.editReply(giveView(target,wallet,amount,i.user));
+   return i.editReply(giveView(target,wallet,amount,i.user,i.guild));
   }catch(e){return respondError(i,e);}
  }
 };

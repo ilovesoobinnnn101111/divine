@@ -47,3 +47,19 @@ graphic because Discord only allows five button rows per message. Result cards u
 Markdown heading, larger coin amounts, stacked statistics, and original game
 artwork. The client controls physical font sizes; older game messages convert
 to this layout when their buttons are used.
+
+## Server emojis
+
+Existing unrestricted server emojis are matched by name (including animated
+ones). An optional Railway environment variable, DIVINE_COINS_EMOJIS, accepts
+a JSON object mapping icon keys to **existing guild emoji IDs** for exact
+overrides. Keys: coin, gain, loss, push, gem, mine, gate, blackjack, roulette,
+crash, half, double. Only emojis available in the current guild are accepted.
+
+After deploying, an administrator can run /coins setupemojis to install the
+missing original transparent 128px pixel-art icons. Divine needs Create
+Expressions permission or Administrator. This command never changes or
+deletes existing emojis; running it again reuses existing matches. If slots
+are full or permissions are missing, the command reports failures and the
+cards/buttons use standard emoji as fallback. The runtime game operations
+never upload emojis and no coin data is changed by emoji setup.

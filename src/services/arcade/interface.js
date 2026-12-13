@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionF
 import { ArcadeError, DAILY_AMOUNT, DAILY_MS, format, handValue, cardLabel, multiplier, play, verifyRound, replayRound, replayAmount, canReplay } from './game.js';
 import { walletTransaction } from './store.js';
 import { renderGameArt } from './art.js';
+import { decorateText, iconButton, iconText } from './emojis.js';
 export const configuredGuild=()=> (process.env.TEST_GUILD_ID||process.env.GUILD_ID||'').trim();
 export const allowed=i=>!!i.guildId&&i.guildId===configuredGuild();
 const NAME={roulette:'Roulette',blackjack:'Blackjack',mines:'Mines',towers:'Towers',crash:'Crash'};
@@ -11,11 +12,11 @@ const stat=(name,value,inline=false)=>({name:name.toUpperCase(),value:String(val
 const value=n=>format(n);
 const signed=n=>'🪙 '+(n>0?'+':'')+format(n);
 const clean=s=>String(s||'').replace(/[\r\n]/g,' ').slice(0,80);
-function frame(user,title){
+function frame(user,title,guild,icon='coin'){
  // Keep Coins presentation data independent of the bot's legacy embed styling.
  // Only the final native Components V2 builders interact with Discord.js.
  const data={
-  title:title+'  ✧',
+  title, guild, icon,
   avatar:user.displayAvatarURL?.({size:128}),
   footer:clean(user.username)+' · Divine Coins · no cash value',
   timestamp:Date.now(),
@@ -34,9 +35,9 @@ function output(embed,components=[],art=null){
  // Use native Components V2 text displays instead of tiny legacy embed fields.
  // Heading Markdown is rendered at Discord's native heading sizes, not an image.
  const e=embed.data,container=new ContainerBuilder().setAccentColor(COLOR);
- const heading=display('## ***'+e.title+'***');
+ const heading=display('## ***'+e.title+'*** '+iconText(e.guild,e.icon));
  const header=[heading];
- if(e.description)header.push(display(e.description.split('\n').map(line=>line.startsWith('> ')?line:'### '+line).join('\n')));
+ if(e.description)header.push(display(decorateText(e.guild,e.description).split('\n').map(line=>line.startsWith('> ')?line:'### '+line).join('\n')));
  if(e.avatar){
   const section=new SectionBuilder().addTextDisplayComponents(...header)
    .setThumbnailAccessory(new ThumbnailBuilder().setURL(e.avatar));
@@ -46,7 +47,7 @@ function output(embed,components=[],art=null){
   const stats=e.fields.map(f=>smallStat.has(f.name)
    ?'**'+f.name+'**\n'+f.value
    :'**'+f.name+'**\n### '+f.value.replaceAll('`','')).join('\n\n');
-  container.addTextDisplayComponents(display(stats));
+  container.addTextDisplayComponents(display(decorateText(e.guild,stats)));
  }
  if(art)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://divine-result.png')));
  const ts=Math.floor(e.timestamp/1000);
@@ -54,53 +55,59 @@ function output(embed,components=[],art=null){
  // Clearing legacy content/embeds also upgrades old game messages when a player clicks.
  return {flags:MessageFlags.IsComponentsV2,content:null,embeds:[],components:[container,...components],attachments:[],...(art?{files:[{attachment:art,name:'divine-result.png'}]}:{}),allowedMentions:{parse:[]}};
 }
-export function walletView(user,w,now=Date.now()){
- const embed=frame(user,'BALANCE').setDescription('🪙 **Wallet**')
+export function walletView(user,w,now=Date.now(),guild){
+ const embed=frame(user,'BALANCE',guild).setDescription('🪙 **Wallet**')
  .addFields(stat('Balance',coin(w.coins)),stat('Games',value(w.games),true),stat('Wins',value(w.wins),true),
  stat('Profit',signed(w.profit)+(w.profit<0?' 🔴':w.profit>0?' 🟢':'')),stat('VC today',coin(w.vcDay===new Date(now).toISOString().slice(0,10)?w.vcToday:0)));
  return output(embed);
 }
-export function dailyView(user,w){
- return output(frame(user,'DAILY CLAIMED').setDescription('🟡 **Come back in 20 hours for more.**\nNext claim <t:'+Math.ceil((w.lastDaily+DAILY_MS)/1000)+':R>')
+export function dailyView(user,w,guild){
+ return output(frame(user,'DAILY CLAIMED',guild).setDescription('🟡 **Come back in 20 hours for more.**\nNext claim <t:'+Math.ceil((w.lastDaily+DAILY_MS)/1000)+':R>')
  .addFields(stat('Reward',signed(DAILY_AMOUNT)+' 🟢'),stat('User balance',coin(w.coins))));
 }
-export function giveView(user,w,amount,admin){
- const embed=frame(user,'ADMIN GIVE').setDescription('🪙 **<@'+user.id+'> received coins.**')
+export function giveView(user,w,amount,admin,guild){
+ const embed=frame(user,'ADMIN GIVE',guild).setDescription('🪙 **<@'+user.id+'> received coins.**')
  .addFields(stat('Amount',signed(amount)+' 🟢'),stat('User balance',coin(w.coins)));
  if(admin?.username)embed.setFooter({text:clean(admin.username)+' · Divine Coins · no cash value'});
  return output(embed);
 }
-const makeButton=(r,action,label,style=ButtonStyle.Secondary,disabled=false)=>new ButtonBuilder().setCustomId('divinearcade:'+r.ownerId+':'+r.id+':'+r.revision+':'+action).setLabel(label).setStyle(style).setDisabled(disabled);
+const makeButton=(r,action,label,style=ButtonStyle.Secondary,disabled=false,icon)=>{
+ const button=new ButtonBuilder().setCustomId('divinearcade:'+r.ownerId+':'+r.id+':'+r.revision+':'+action).setStyle(style).setDisabled(disabled);
+ if(label)button.setLabel(label);
+ if(icon)button.setEmoji(iconButton(r.uiGuild,icon));
+ return button;
+};
 const row=(...buttons)=>new ActionRowBuilder().addComponents(buttons);
 function resultLabel(r){return r.payout>r.wager?'WIN 🟢':r.payout===r.wager?'PUSH ⚪':'LOSS 🔴';}
 function replayRow(w,r){
  const verb={blackjack:'Deal',roulette:'Spin',crash:'Fly again',mines:'Play again',towers:'Play again'}[r.game];
  return row(...[['replay-half','½ ',ButtonStyle.Secondary],['replay-same',verb+' ',ButtonStyle.Success],['replay-double','2× ',ButtonStyle.Secondary]].map(([action,label,style])=>
-  makeButton(r,action,label+format(replayAmount(r.wager,action)),style,!canReplay(w,r,action))));
+  makeButton(r,action,label+format(replayAmount(r.wager,action)),style,!canReplay(w,r,action),action==='replay-half'?'half':action==='replay-double'?'double':gameIcon(r.game))));
 }
 function minesRows(r,done){
  return Array.from({length:4},(_,i)=>row(...Array.from({length:5},(_,j)=>{
   const n=i*5+j,opened=r.opened.includes(n),bad=r.hazards.includes(n);
-  const label=(done||opened)?bad?'💥':'💎':'▫️';
+  const label=(done||opened)?'':'▫️';
   const style=(done||opened)?bad?ButtonStyle.Danger:ButtonStyle.Success:ButtonStyle.Secondary;
-  return makeButton(r,'cell'+n,label,style,done||opened);
+  return makeButton(r,'cell'+n,label,style,done||opened,(done||opened)?bad?'mine':'gem':undefined);
  })));
 }
 function towerRows(r,done){
- if(!done)return [row(...Array.from({length:4},(_,j)=>makeButton(r,'tile'+j,'✦ '+(j+1),ButtonStyle.Secondary)))];
+ if(!done)return [row(...Array.from({length:4},(_,j)=>makeButton(r,'tile'+j,String(j+1),ButtonStyle.Secondary,false,'gate')))];
  // Discord permits only five action rows: retain four visible floors, full nine-floor board in the artwork.
  const count=Math.min(4,r.hazards.length),offset=Math.max(0,Math.min(r.hazards.length-count,r.picks.length-1));
  return Array.from({length:count},(_,i)=>{
   const floor=offset+count-i-1;
-  return row(...Array.from({length:4},(_,j)=>makeButton(r,'closed'+floor+'-'+j,r.hazards[floor].includes(j)?'💀':'💎',r.picks[floor]===j?(r.hazards[floor].includes(j)?ButtonStyle.Danger:ButtonStyle.Success):ButtonStyle.Secondary,true)));
+  return row(...Array.from({length:4},(_,j)=>makeButton(r,'closed'+floor+'-'+j,'',r.picks[floor]===j?(r.hazards[floor].includes(j)?ButtonStyle.Danger:ButtonStyle.Success):ButtonStyle.Secondary,true,r.hazards[floor].includes(j)?'mine':'gem')));
  });
 }
 function selection(r){return r.settings.choice==='number'?String(r.settings.number):r.settings.choice.toUpperCase();}
 const START={roulette:'Spin',blackjack:'Deal',mines:'Reveal board',towers:'Climb',crash:'Launch'};
-export function gameView(user,w,r){
- r={...r,ownerId:user.id};
+const gameIcon=g=>({mines:'gem',towers:'gate',blackjack:'blackjack',roulette:'roulette',crash:'crash'}[g]||'coin');
+export function gameView(user,w,r,guild){
+ r={...r,ownerId:user.id,uiGuild:guild};
  const done=r.phase==='done',ready=r.phase==='ready';
- const embed=frame(user,NAME[r.game].toUpperCase()+(done?' RESULT':ready?' READY':r.phase==='cancelled'?' CANCELLED':''));
+ const embed=frame(user,NAME[r.game].toUpperCase()+(done?' RESULT':ready?' READY':r.phase==='cancelled'?' CANCELLED':''),guild,gameIcon(r.game));
  const components=[];
  if(r.phase==='cancelled')return output(embed.setDescription('**Unplayed round cancelled.** Your wager was returned.').addFields(stat('User balance',coin(w.coins))));
  if(ready){
@@ -110,7 +117,7 @@ export function gameView(user,w,r){
   if(r.game==='mines')embed.addFields(stat('Mines',value(r.settings.mines)));
   if(r.game==='towers')embed.addFields(stat('Difficulty',r.settings.difficulty.toUpperCase()));
   embed.addFields(stat('Commitment','`'+r.hash+'`'));
-  components.push(row(makeButton(r,'start',START[r.game]+' '+format(r.wager),ButtonStyle.Success),makeButton(r,'abandon','Cancel',ButtonStyle.Secondary)));
+  components.push(row(makeButton(r,'start',START[r.game]+' '+format(r.wager),ButtonStyle.Success,false,gameIcon(r.game)),makeButton(r,'abandon','Cancel',ButtonStyle.Secondary)));
   return output(embed,components);
  }
  const bet=stat('Bet',coin(r.wager)),balance=stat('User balance',coin(w.coins));
@@ -118,9 +125,9 @@ export function gameView(user,w,r){
   const dealer=done?r.dealer.map(cardLabel).join(' ')+' · **'+handValue(r.dealer)+'**':cardLabel(r.dealer[0])+'  ▧';
   embed.setDescription('**♠ Dealer** '+dealer+'\n**♣ You** '+r.player.map(cardLabel).join(' ')+' · **'+handValue(r.player)+'**'+(done?' · **'+r.reason.toUpperCase()+'**':''));
   embed.addFields(bet,stat('Wagered',coin(r.wager)),...(done?[stat('Result',resultLabel(r))]:[]));
-  if(!done)components.push(row(makeButton(r,'hit','Hit',ButtonStyle.Primary),makeButton(r,'stand','Stand',ButtonStyle.Secondary)));
+  if(!done)components.push(row(makeButton(r,'hit','Hit',ButtonStyle.Primary,false,'blackjack'),makeButton(r,'stand','Stand',ButtonStyle.Secondary)));
  }else if(r.game==='roulette'){
-  const color=r.color==='red'?'🔴':r.color==='black'?'⚫':'🟢';
+  const color=iconText(guild,'roulette');
   embed.setDescription('**'+color+' The ball landed on '+r.color+' '+r.result+'.**\n> '+selection(r));
   embed.addFields(stat('Wager',coin(r.wager)),stat('Result',r.color.toUpperCase()+' `'+r.result+'`'),stat('Outcome',resultLabel(r)));
  }else if(r.game==='mines'){
@@ -138,7 +145,7 @@ export function gameView(user,w,r){
   const crashed=done&&r.reason==='Crashed',point=(crashed?r.crashAt:r.step)/100;
   embed.setDescription('**'+(crashed?'💥 Flight ended at ':done?'Collected at ':'🚀 Current multiplier: ')+point.toFixed(2)+'×'+(done?'.':'')+'**');
   embed.addFields(bet,stat('Cashed out',done&&r.payout>0?'`'+(r.step/100).toFixed(2)+'×`':'—'),stat(done?'Crash point':'Multiplier',crashed?'`'+point.toFixed(2)+'×`':done?'Not reached':'`'+point.toFixed(2)+'×`'));
-  if(!done)components.push(row(makeButton(r,'next','Advance +0.25×',ButtonStyle.Primary),makeButton(r,'cash','Cash out '+format(Math.floor(r.wager*multiplier(r))),ButtonStyle.Success)));
+  if(!done)components.push(row(makeButton(r,'next','Advance +0.25×',ButtonStyle.Primary,false,'crash'),makeButton(r,'cash','Cash out '+format(Math.floor(r.wager*multiplier(r))),ButtonStyle.Success)));
  }
  if(done){
   embed.addFields(stat('Return',coin(r.payout)),stat('Net',signed(r.payout-r.wager)),balance);
@@ -147,10 +154,10 @@ export function gameView(user,w,r){
  }else embed.addFields(balance,stat('Commitment','`'+r.hash+'`'));
  return output(embed,components,renderGameArt(r));
 }
-export function fairView(user,w){
+export function fairView(user,w,guild){
  const r=w.last;
- if(!r)return output(frame(user,'FAIRNESS').setDescription('No completed round to verify yet.'));
- return output(frame(user,'ROUND VERIFICATION')
+ if(!r)return output(frame(user,'FAIRNESS',guild,'push').setDescription('No completed round to verify yet.'));
+ return output(frame(user,'ROUND VERIFICATION',guild,'push')
  .setDescription(verifyRound(r)?'**Verified** · Seed commitment and game replay match.':'**Verification failed** · Report this round to staff.')
  .addFields(stat('Round',r.id),stat('Game',NAME[r.game]),stat('Random draws',value(r.nonce)),stat('SHA-256 commitment','`'+r.hash+'`'),stat('Revealed seed','`'+r.seed+'`'),stat('Moves',r.moves.join(', ').slice(0,1000)||'None')));
 }
@@ -169,7 +176,7 @@ export async function handleArcadeButton(i,client,args){
  try{
   await i.deferUpdate();
   const {wallet,result}=await walletTransaction(client,i.guildId,i.user.id,w=>action.startsWith('replay-')?replayRound(w,id,Number(rev),action):play(w,id,Number(rev),action));
-  await i.editReply(gameView(i.user,wallet,result));
+  await i.editReply(gameView(i.user,wallet,result,i.guild));
  }catch(e){
   if(!(e instanceof ArcadeError))console.error('[arcade button]',e.stack||e.message);
   if(i.deferred||i.replied)return i.followUp({content:e instanceof ArcadeError?e.message:'Coins are temporarily unavailable.',flags:MessageFlags.Ephemeral});
