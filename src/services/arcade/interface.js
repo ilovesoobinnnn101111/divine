@@ -1,23 +1,42 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits, ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder } from 'discord.js';
 import { ArcadeError, DAILY_AMOUNT, DAILY_MS, format, handValue, cardLabel, multiplier, play, verifyRound, replayRound, replayAmount, canReplay } from './game.js';
 import { walletTransaction } from './store.js';
 import { renderGameArt } from './art.js';
 export const configuredGuild=()=> (process.env.TEST_GUILD_ID||process.env.GUILD_ID||'').trim();
 export const allowed=i=>!!i.guildId&&i.guildId===configuredGuild();
 const NAME={roulette:'Roulette',blackjack:'Blackjack',mines:'Mines',towers:'Towers',crash:'Crash'};
-const COLOR=0xD8CADF;
-const coin=n=>'🪙 `'+format(n)+'`';
-const stat=(name,value,inline=false)=>({name:name.toUpperCase(),value:'> '+String(value),inline});
-const value=n=>'`'+format(n)+'`';
-const signed=n=>'🪙 `'+(n>0?'+':'')+format(n)+'`';
+const COLOR=0xF2F0F4;
+const coin=n=>'🪙 '+format(n);
+const stat=(name,value,inline=false)=>({name:name.toUpperCase(),value:String(value),inline});
+const value=n=>format(n);
+const signed=n=>'🪙 '+(n>0?'+':'')+format(n);
 const clean=s=>String(s||'').replace(/[\r\n]/g,' ').slice(0,80);
 function frame(user,title){
  return new EmbedBuilder().setColor(COLOR).setTitle(title+'  ✧').setThumbnail(user.displayAvatarURL({size:128}))
  .setFooter({text:clean(user.username)+' · Divine Coins · no cash value'}).setTimestamp();
 }
+const display=content=>new TextDisplayBuilder().setContent(content);
+const smallStat=new Set(['COMMITMENT','SHA-256 COMMITMENT','REVEALED SEED','ROUND','MOVES']);
 function output(embed,components=[],art=null){
- if(art)embed.setImage('attachment://divine-result.png');
- return {embeds:[embed],components,attachments:[],...(art?{files:[{attachment:art,name:'divine-result.png'}]}:{}),allowedMentions:{parse:[]}};
+ // Use native Components V2 text displays instead of tiny legacy embed fields.
+ // Heading Markdown is rendered at Discord's native heading sizes, not an image.
+ const e=embed.toJSON(),container=new ContainerBuilder().setAccentColor(COLOR);
+ const heading=display('## ***'+e.title+'***');
+ const section=new SectionBuilder().addTextDisplayComponents(heading)
+  .setThumbnailAccessory(new ThumbnailBuilder().setURL(e.thumbnail.url));
+ if(e.description)section.addTextDisplayComponents(display(e.description.split('\n').map(line=>line.startsWith('> ')?line:'### '+line).join('\n')));
+ container.addSectionComponents(section);
+ if(e.fields?.length){
+  const stats=e.fields.map(f=>smallStat.has(f.name)
+   ?'**'+f.name+'**\n'+f.value
+   :'**'+f.name+'**\n### '+f.value.replaceAll('`','')).join('\n\n');
+  container.addTextDisplayComponents(display(stats));
+ }
+ if(art)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://divine-result.png')));
+ const ts=Math.floor(new Date(e.timestamp).getTime()/1000);
+ container.addTextDisplayComponents(display('-# '+e.footer.text+' · <t:'+ts+':t>'));
+ // Clearing legacy content/embeds also upgrades old game messages when a player clicks.
+ return {flags:MessageFlags.IsComponentsV2,content:null,embeds:[],components:[container,...components],attachments:[],...(art?{files:[{attachment:art,name:'divine-result.png'}]}:{}),allowedMentions:{parse:[]}};
 }
 export function walletView(user,w,now=Date.now()){
  const embed=frame(user,'BALANCE').setDescription('🪙 **Wallet**')
@@ -80,8 +99,8 @@ export function gameView(user,w,r){
  }
  const bet=stat('Bet',coin(r.wager)),balance=stat('User balance',coin(w.coins));
  if(r.game==='blackjack'){
-  const dealer=done?r.dealer.map(cardLabel).join(' ')+' · `'+handValue(r.dealer)+'`':cardLabel(r.dealer[0])+'  ▧';
-  embed.setDescription('**♠ Dealer** '+dealer+'\n**♣ You** '+r.player.map(cardLabel).join(' ')+' · `'+handValue(r.player)+'`'+(done?' · **'+r.reason.toUpperCase()+'**':''));
+  const dealer=done?r.dealer.map(cardLabel).join(' ')+' · **'+handValue(r.dealer)+'**':cardLabel(r.dealer[0])+'  ▧';
+  embed.setDescription('**♠ Dealer** '+dealer+'\n**♣ You** '+r.player.map(cardLabel).join(' ')+' · **'+handValue(r.player)+'**'+(done?' · **'+r.reason.toUpperCase()+'**':''));
   embed.addFields(bet,stat('Wagered',coin(r.wager)),...(done?[stat('Result',resultLabel(r))]:[]));
   if(!done)components.push(row(makeButton(r,'hit','Hit',ButtonStyle.Primary),makeButton(r,'stand','Stand',ButtonStyle.Secondary)));
  }else if(r.game==='roulette'){

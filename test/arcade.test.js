@@ -6,14 +6,19 @@ import command from '../src/commands/Economy/coins.js';
 const seed='ab'.repeat(32),id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const player={id:'1',username:'Tester',displayAvatarURL:()=> 'https://example.com/avatar.png'};
 const funded=()=>({...defaultWallet(),coins:10000});
+const controls=p=>p.components.slice(1);
+const container=p=>p.components[0].toJSON();
+const header=p=>container(p).components[0].components[0].content;
+const stats=p=>container(p).components.find(c=>c.type===10).content;
+const countComponents=c=>1+(c.components||[]).reduce((n,x)=>n+countComponents(x),0)+(c.accessory?countComponents(c.accessory):0);
 test('daily is free, exactly 250, and has persistent cooldown',()=>{const w=defaultWallet();daily(w,100);assert.equal(w.coins,250);assert.throws(()=>daily(w,101));daily(w,100+DAILY_MS);assert.equal(w.coins,500);});
-test('amounts, active-round exclusivity, and reserve cap',()=>{const w=funded();assert.throws(()=>begin(w,'crash',-1));assert.throws(()=>begin(w,'crash',11000));const r=begin(w,'crash',100,{},seed,id);assert.equal(w.coins,9900);assert.throws(()=>begin(w,'mines',100));assert.throws(()=>credit(w,MAX_COINS));const result=play(w,id,r.revision,'abandon');assert.equal(result.phase,'cancelled');assert.equal(w.coins,10000);assert.equal(gameView(player,w,result).components.length,0);});
+test('amounts, active-round exclusivity, and reserve cap',()=>{const w=funded();assert.throws(()=>begin(w,'crash',-1));assert.throws(()=>begin(w,'crash',11000));const r=begin(w,'crash',100,{},seed,id);assert.equal(w.coins,9900);assert.throws(()=>begin(w,'mines',100));assert.throws(()=>credit(w,MAX_COINS));const result=play(w,id,r.revision,'abandon');assert.equal(result.phase,'cancelled');assert.equal(w.coins,10000);assert.equal(controls(gameView(player,w,result)).length,0);});
 test('all games settle once, deterministic proof survives JSON round trip',()=>{
  for(const g of GAMES){const w=funded();let r=begin(w,g,100,g==='roulette'?{choice:'red'}:{},seed,id);const hash=r.hash;
-  const ready=gameView(player,w,r);assert.equal(ready.components.length,1);assert.ok(!JSON.stringify(ready).includes(seed));
+  const ready=gameView(player,w,r);assert.equal(controls(ready).length,1);assert.ok(!JSON.stringify(ready).includes(seed));
   r=play(w,id,0,'start');assert.equal(r.hash,hash);assert.throws(()=>play(w,id,0,'start'));
-  if(r.phase!=='done'){const active=gameView(player,w,r);assert.ok(active.components.length<=5);assert.ok(!JSON.stringify(active).includes(seed));r=play(w,id,r.revision,g==='blackjack'?'stand':'abandon');}
-  assert.equal(w.active,null);assert.equal(w.games,1);assert.equal(w.coins,9900+r.payout);assert.equal(w.profit,r.payout-100);assert.ok(verifyRound(JSON.parse(JSON.stringify(r))));assert.equal(verifyRound({...r,payout:r.payout+1}),false);assert.throws(()=>play(w,id,r.revision,'start'));const controls=gameView(player,w,r).components;assert.equal(controls.at(-1).components.length,3);assert.ok(controls.length<=5);
+  if(r.phase!=='done'){const active=gameView(player,w,r);assert.ok(controls(active).length<=5);assert.ok(!JSON.stringify(active).includes(seed));r=play(w,id,r.revision,g==='blackjack'?'stand':'abandon');}
+  assert.equal(w.active,null);assert.equal(w.games,1);assert.equal(w.coins,9900+r.payout);assert.equal(w.profit,r.payout-100);assert.ok(verifyRound(JSON.parse(JSON.stringify(r))));assert.equal(verifyRound({...r,payout:r.payout+1}),false);assert.throws(()=>play(w,id,r.revision,'start'));const rows=controls(gameView(player,w,r));assert.equal(rows.at(-1).components.length,3);assert.ok(rows.length<=5);
   assert.ok(JSON.stringify(fairView(player,w)).includes('Verified'));
  }
 });
@@ -25,7 +30,7 @@ test('mines cashout, tower cashout and crash cashout',()=>{
  }
 });
 test('blackjack correctly handles soft aces',()=>{assert.equal(handValue([0,13,9]),12);assert.equal(handValue([0,12]),21);});
-test('voice credit is deduplicated, daily cap resets',()=>{const w=defaultWallet();const now=Date.UTC(2026,11,13);assert.ok(voiceCredit(w,now));assert.equal(voiceCredit(w,now+100),false);for(let i=1;i<130;i++)voiceCredit(w,now+i*60000);assert.equal(w.vcToday,120);assert.equal(w.coins,120);assert.ok(voiceCredit(w,now+86400000));assert.equal(w.vcToday,1);assert.ok(walletView(player,w,now+86400000).embeds[0].toJSON());});
+test('voice credit is deduplicated, daily cap resets',()=>{const w=defaultWallet();const now=Date.UTC(2026,11,13);assert.ok(voiceCredit(w,now));assert.equal(voiceCredit(w,now+100),false);for(let i=1;i<130;i++)voiceCredit(w,now+i*60000);assert.equal(w.vcToday,120);assert.equal(w.coins,120);assert.ok(voiceCredit(w,now+86400000));assert.equal(w.vcToday,1);assert.ok(container(walletView(player,w,now+86400000)));});
 test('manifest uses 1 guild command, admin grant checks Administrator',()=>{const j=command.data.toJSON();assert.equal(j.name,'coins');assert.equal(command.registrationScope,'guild');assert.equal(j.options.length,9);assert.ok(!j.options.some(o=>o.name==='give'));assert.ok(!j.options.some(o=>o.name==='balance'));assert.equal(canGrant({memberPermissions:{has:()=>false}}),false);assert.equal(canGrant({memberPermissions:{has:()=>true}}),true);});
 test('database wallet updates are transactional and disabled without PostgreSQL',async()=>{
  const {walletTransaction}=await import('../src/services/arcade/store.js');
@@ -55,9 +60,9 @@ test('public coin and balance commands defer without ephemeral flags, with owner
   const deferred=[];const replies=[];
   const i={guildId:'guild',user:player,id:'interaction',options:{getSubcommand:()=> 'daily',getUser:()=>null},deferReply:async(...args)=>{deferred.push(args);i.deferred=true;},editReply:async p=>{replies.push(p);}};
   await command.execute(i,null,client);await balance.execute(i,null,client);
-  assert.deepEqual(deferred,[[],[]]);assert.equal(replies.length,2);assert.match(replies[0].embeds[0].data.title,/DAILY CLAIMED/);assert.match(replies[1].embeds[0].data.title,/BALANCE/);
+  assert.deepEqual(deferred,[[],[]]);assert.equal(replies.length,2);assert.match(header(replies[0]),/DAILY CLAIMED/);assert.match(header(replies[1]),/BALANCE/);
   const w=funded(),r=begin(w,'crash',100,{},seed,id);
-  const button=gameView(player,w,r).components[0].components[0].data.custom_id;assert.equal(button.split(':')[1],player.id);
+  const button=controls(gameView(player,w,r))[0].components[0].data.custom_id;assert.equal(button.split(':')[1],player.id);
   let rejected;
   await handleArcadeButton({guildId:'guild',user:{id:'other'},reply:async p=>{rejected=p;}},null,button.split(':').slice(1));
   assert.match(rejected.content,/Only the player/);assert.equal(rejected.flags,64);
@@ -66,7 +71,7 @@ test('public coin and balance commands defer without ephemeral flags, with owner
 test('all game illustrations are valid PNG attachments with no external image dependency',()=>{
  for(const g of GAMES){const w=funded();let r=begin(w,g,100,g==='roulette'?{choice:'red'}:{},seed,id);r=play(w,id,0,'start');
   const payload=gameView(player,w,r);const file=payload.files[0];
-  assert.equal(file.name,'divine-result.png');assert.equal(file.attachment.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(payload.embeds[0].data.image.url,'attachment://divine-result.png');
+  assert.equal(file.name,'divine-result.png');assert.equal(file.attachment.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.equal(container(payload).components.find(c=>c.type===12).items[0].media.url,'attachment://divine-result.png');
   assert.ok( file.attachment.length<1000000);
  }
 });
@@ -87,7 +92,7 @@ test('standalone give is admin-only, public, credits the same wallet and formats
   await give.execute(i,null,client);assert.match(denied.content,/administrators/);assert.equal(state.coins,0);
   i.memberPermissions.has=()=>true;
   await give.execute(i,null,client);assert.deepEqual(deferred,[[]]);assert.equal(state.coins,100000000000);
-  const e=replies[0].embeds[0].toJSON();assert.match(e.title,/ADMIN GIVE/);assert.equal(e.fields[0].name,'AMOUNT');assert.equal(e.fields[1].name,'USER BALANCE');assert.equal(e.fields[0].inline,false);assert.match(e.fields[0].value,/100,000,000,000/);
+  const e=replies[0];assert.match(header(e),/ADMIN GIVE/);assert.match(stats(e),/AMOUNT/);assert.match(stats(e),/USER BALANCE/);assert.match(stats(e),/100,000,000,000/);
   await give.execute(i,null,client);assert.equal(state.coins,100000000000);assert.match(replies[1].content,/already been processed/);
  }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
 });
@@ -97,7 +102,7 @@ test('results retain three replay buttons and boards reveal disabled tiles',()=>
   const payload=gameView(player,w,r),buttons=payload.components.at(-1).toJSON().components;
   assert.deepEqual(buttons.map(b=>b.custom_id.split(':').at(-1)),['replay-half','replay-same','replay-double']);
   assert.deepEqual(buttons.map(b=>b.disabled),[false,false,false]);
-  for(const row of payload.components.slice(0,-1))for(const b of row.toJSON().components)assert.equal(b.disabled,true);
+  for(const row of controls(payload).slice(0,-1))for(const b of row.toJSON().components)assert.equal(b.disabled,true);
   const before=w.coins,next=replayRound(w,r.id,r.revision,'replay-half');
   assert.equal(next.wager,50);assert.equal(w.coins,before-50);assert.notEqual(next.id,r.id);assert.deepEqual(next.settings,r.settings);
   assert.throws(()=>replayRound(w,r.id,r.revision,'replay-half'));
@@ -119,7 +124,23 @@ test('successful public replay dispatch starts a new round; stale clicks cannot 
    if(sql.startsWith('UPDATE divine_arcade_wallets'))state=JSON.parse(params[2]);return {rows:[],rowCount:1};},release(){}};
   const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
   let payload,error;const i={guildId:'guild',user:player,deferUpdate:async()=>{i.deferred=true;},editReply:async p=>{payload=p;},followUp:async p=>{error=p;}};
-  await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100);assert.match(payload.embeds[0].data.title,/READY/);assert.equal(payload.components[0].components.length,2);
+  await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100);assert.match(header(payload),/READY/);assert.equal(controls(payload)[0].components.length,2);
   await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100);assert.match(error.content,/no longer replayable/);
  }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
+});
+
+test('native large-heading cards fit Discord component limits with all interactive controls',()=>{
+ for(const g of GAMES){
+  const w=funded();let r=begin(w,g,100,g==='roulette'?{choice:'red'}:{},seed,id);
+  for(const phase of ['ready','active','done']){
+   if(phase==='active')r=play(w,id,r.revision,'start');
+   if(phase==='done'&&r.phase!=='done')r=play(w,id,r.revision,'abandon');
+   const p=gameView(player,w,r),json=p.components.map(c=>c.toJSON());
+   assert.equal(p.flags,32768);assert.deepEqual(p.embeds,[]);assert.equal(p.content,null);
+   assert.match(header(p),/^## /);assert.match(stats(p),/### 🪙 /);
+   assert.equal(container(p).components[0].accessory.type,11);
+   assert.ok(json.reduce((n,c)=>n+countComponents(c),0)<=40);
+   assert.ok(controls(p).length<=5);
+  }
+ }
 });
