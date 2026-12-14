@@ -16,9 +16,6 @@ export const commandAliases = {
     'bet': 'gamble',
     'rob': 'rob',
     'crime': 'crime',
-    'pay': 'pay',
-    'give': 'pay',
-    'send': 'pay',
 
     'ping': 'ping',
     'help': 'help',
