@@ -1,12 +1,7 @@
-export const heroes = [
-  'Adam Warlock','Angela','Black Cat','Black Panther','Black Widow','Blade','Captain America','Cloak & Dagger',
-  'Cyclops','Daredevil','Deadpool','Devil Dinosaur','Doctor Strange','Elsa Bloodstone','Emma Frost','Gambit',
-  'Gorr the God Butcher','Groot','Hawkeye','Hela','Hulk','Human Torch','Invisible Woman','Iron Fist',
-  'Iron Man','Jeff the Land Shark','Jubilee','Loki','Luna Snow','Magik','Magneto','Mantis','Mister Fantastic',
-  'Moon Knight','Namor','Nightcrawler','Peni Parker','Phoenix','Psylocke','Rocket Raccoon','Rogue',
-  'Scarlet Witch','Spider-Man','Squirrel Girl','Star-Lord','Storm','The Hood','The Punisher','The Thing',
-  'Thor','Ultron','Venom','White Fox','Winter Soldier','Wolverine'
-];
+import { heroRoster } from './heroRoster.js';
+
+// One roster for calculators, tickets, and order proof character choices.
+export const heroes = [...new Set(Object.values(heroRoster).flat())].sort((a,b)=>a.localeCompare(b));
 export const tiers = [
   ['Agent',0],['Knight',5],['Captain',15],['Centurion',30],['Lord',50],['Count',80],
   ['Colonel',110],['Warrior',140],['Elite',170],['Guardian',200],['Champion (Level 50)',230],

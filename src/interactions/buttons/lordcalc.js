@@ -2,12 +2,10 @@ import { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, 
 import { submitBoostRequest } from '../../services/farm/boostRequests.js';
 
 import {heroes,tiers,boostPrice} from '../../services/farm/lordPricing.js';
+import {heroRoster} from '../../services/farm/heroRoster.js';
 const money = value => `$${value.toFixed(2)}`;
 const options = arr => arr.map((name, i) => ({ label: name.slice(0, 100), value: String(i) }));
-const vanguards = ['Angela','Captain America','Deadpool','Devil Dinosaur','Doctor Strange','Emma Frost','Groot','Hulk','Magneto','Peni Parker','Rogue','The Thing','Thor','Venom'];
-const strategists = ['Adam Warlock','Cloak & Dagger','Deadpool','Gambit','Invisible Woman','Jeff the Land Shark','Loki','Luna Snow','Mantis','Rocket Raccoon','Ultron','White Fox'];
-const damage = heroes.filter(name=>!vanguards.includes(name)&&!strategists.includes(name)||name==='Deadpool');
-const groups = [vanguards,damage,strategists];
+const groups = [heroRoster.Vanguard,heroRoster.Duelist,heroRoster.Strategist];
 const groupLabels = ['Vanguard','Duelist (Damage)','Strategist'];
 
 function view(state, nonce) {

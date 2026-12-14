@@ -5,6 +5,7 @@ export const heroRoster={
     "Deadpool",
     "Devil Dinosaur",
     "Doctor Strange",
+    "Dracula",
     "Emma Frost",
     "Groot",
     "Hulk",
