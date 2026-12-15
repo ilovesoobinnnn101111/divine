@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilde
 import { farmConfig } from './config.js';
 import { withRecordLock } from './records.js';
 import { canHost, getActiveFarm, saveActiveFarm, farmEmbed, farmButtons, farmBannerPayload, announceFarmStart, FARM_PINK, FARM_FLOWER, FARM_SPARKLE } from './sessionService.js';
+import { getRunningCustomFarms } from './customSetup.js';
 import { ensurePinkProgress } from './pinkProgress.js';
 
 const choices=[
@@ -29,7 +30,7 @@ async function choose(i,client,owner,issued,alts,type,duration){
  if(!client.db?.isAvailable?.())return deny(i,'Database unavailable. Try again later.');
  await i.deferUpdate();
  return withRecordLock(client,i.guildId,'farmSelection:'+owner,async()=>{
-  if(await getActiveFarm(client,i.guildId,owner))return i.followUp({content:'You already have an active farm. End it before starting another.',flags:MessageFlags.Ephemeral});
+  if(await getActiveFarm(client,i.guildId,owner)||(await getRunningCustomFarms(client,i.guildId)).some(f=>f.hostId===owner))return i.followUp({content:'You already have an active farm. End it before starting another.',flags:MessageFlags.Ephemeral});
   const count=Number(alts),session={hostId:owner,type,altAccounts:count,players:[],startedAt:Date.now(),fullStartedAt:count===11?Date.now():null,channelId:i.channelId,messageId:i.message.id,...(type==='OTHER'?{customDurationMinutes:duration}:{})};
   await saveActiveFarm(client,i.guildId,session);
   // The public picker becomes the live recruitment message; its ID stays stable.

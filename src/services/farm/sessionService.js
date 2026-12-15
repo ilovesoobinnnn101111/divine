@@ -81,7 +81,7 @@ export const farmDuration = value => {
  if(type==='OTHER'&&typeof value==='object'&&Number.isInteger(value.customDurationMinutes)&&value.customDurationMinutes>=1&&value.customDurationMinutes<=180)return value.customDurationMinutes;
  return 60;
 };
-export const farmSlots = session => Math.min(12, 1 + session.altAccounts + session.players.length);
+export const farmSlots = session => Number.isInteger(session.participantCount)?Math.max(0,Math.min(12,session.participantCount)):Math.min(12, 1 + session.altAccounts + session.players.length);
 export function farmEmbed(session,emojis=null,{listing=false}={}) {
  const duration=farmDuration(session);
  const start=session.fullStartedAt;
