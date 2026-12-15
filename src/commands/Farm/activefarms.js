@@ -12,7 +12,7 @@ export default {
  const pages=[];
  let page='**Active farms ('+farms.length+')**';
  for(const farm of farms){
- const duration=farmDuration(farm.type);
+ const duration=farmDuration(farm);
  const end=farm.fullStartedAt?Math.floor((farm.fullStartedAt+duration*60000)/1000):null;
  const line='\n\n**'+farm.type+' farm** • <@'+farm.hostId+'>\nPlayers: '+farmSlots(farm)+'/12 • '+(end?'Ends <t:'+end+':R>':'Waiting for players ('+duration+' minutes)')+'\n[View farm](https://discord.com/channels/'+interaction.guildId+'/'+farm.channelId+'/'+farm.messageId+')';
  if(page.length+line.length>1900){pages.push(page);page='**Active farms (continued)**';}

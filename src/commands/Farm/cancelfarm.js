@@ -12,7 +12,7 @@ export default {
     await completeFarm(client, interaction.guildId, session, 'CANCELLED');
     const channel = await client.channels.fetch(session.channelId).catch(() => null);
     const message = await channel?.messages.fetch(session.messageId).catch(() => null);
-    if (message) await message.edit({ content: 'Farm session cancelled.', embeds: [], components: [] }).catch(() => {});
+    if (message) await message.edit({ content: 'Farm session cancelled.', embeds: [], components: [], attachments: [] }).catch(() => {});
     return interaction.reply({ content: 'Farm cancelled.', flags: MessageFlags.Ephemeral });
   },
 };

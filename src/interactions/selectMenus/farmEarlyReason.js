@@ -12,7 +12,7 @@ export default {
  if(!await completeFarm(client,interaction.guildId,session,'EARLY',reason))return interaction.editReply({content:'Farm is no longer active.',components:[]});
  const channel=await client.channels.fetch(session.channelId).catch(()=>null);
  const message=await channel?.messages.fetch(session.messageId).catch(()=>null);
- if(message)await message.edit({content:'Farm has ended early. Reason: '+earlyReasons[reason],embeds:[],components:[]});
+ if(message)await message.edit({content:'Farm has ended early. Reason: '+earlyReasons[reason],embeds:[],components:[],attachments:[]});
  return interaction.editReply({content:'Farm has ended early. Reason: '+earlyReasons[reason],components:[]});
  }
 };

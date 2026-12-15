@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, MessageFlags } from 'discord.js';
-import { canHost, getActiveFarm, saveActiveFarm, refreshFarmMessage } from '../../services/farm/sessionService.js';
+import { canHost, getActiveFarm, saveActiveFarm, refreshFarmMessage, farmDuration } from '../../services/farm/sessionService.js';
 import { farmConfig } from '../../services/farm/config.js';
 
 export default {
@@ -14,6 +14,6 @@ export default {
     farm.renewalCount = (farm.renewalCount || 0) + 1;
     await saveActiveFarm(client, interaction.guildId, farm);
     await refreshFarmMessage(client, farm);
-    return interaction.editReply(`Farm renewed for another hour (renewal #${farm.renewalCount}).`);
+    return interaction.editReply(`Farm renewed for another ${farmDuration(farm)} minutes (renewal #${farm.renewalCount}).`);
   },
 };

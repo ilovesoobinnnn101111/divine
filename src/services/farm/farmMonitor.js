@@ -12,7 +12,7 @@ export async function tickFarmMonitor(client,guildId){
  if(!session)continue;
  if(!session.fullStartedAt&&farmSlots(session)>=12){session.fullStartedAt=Date.now();await saveActiveFarm(client,guildId,session);}
  const elapsed=session.fullStartedAt?Math.max(0,Date.now()-session.fullStartedAt):0;
- const duration=farmDuration(session.type);
+ const duration=farmDuration(session);
  const ids=[...new Set([session.hostId,...session.players])];
  if(session.fullStartedAt&&elapsed>=duration*60000){
  if(await completeFarm(client,guildId,session,'COMPLETED')===false)continue;
