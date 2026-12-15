@@ -1,7 +1,20 @@
+import { fileURLToPath } from 'node:url';
 import { postReviewPanel } from './reviews.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import { farmConfig, memberHasFarmRole } from './config.js';
 import { appendRecord, withRecordLock } from './records.js';
+
+const FARM_BANNER_NAME = 'farm-banner.png';
+const FARM_BANNER_PATH = fileURLToPath(new URL('./assets/farm-banner.png', import.meta.url));
+
+// The original banner ships with the bot; preserve its Discord attachment on
+// each edit and upload it only if missing (including old active sessions).
+export function farmBannerPayload(message) {
+ const existing = [...(message?.attachments?.values?.() || [])];
+ const keep = message ? { attachments: existing.map(attachment => ({ id: attachment.id })) } : {};
+ if (existing.some(attachment => attachment.name === FARM_BANNER_NAME)) return keep;
+ return { ...keep, files: [{ attachment: FARM_BANNER_PATH, name: FARM_BANNER_NAME }] };
+}
 
 const key = guildId => `${farmConfig.databasePrefix}${guildId}:active`;
 
@@ -35,13 +48,13 @@ export async function syncFarmListing(client,guildId,session){
  if(channel?.guildId!==guildId||!channel.isSendable())return;
  const payload={embeds:[farmEmbed(session)],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('View Farm').setURL('https://discord.com/channels/'+guildId+'/'+session.channelId+'/'+session.messageId))],allowedMentions:{parse:[]}};
  const old=session.listingId?await channel.messages.fetch(session.listingId).catch(()=>null):null;
- if(old)await old.edit(payload);
+ if(old)await old.edit({...payload,...farmBannerPayload(old)});
  else {
  await withRecordLock(client,guildId,'activeStorage',async()=>{
  const rows=await getActiveFarms(client,guildId);
  const current=rows.find(s=>s.messageId===session.messageId);
  if(!current||current.listingId!==session.listingId)return;
- const msg=await channel.send(payload);
+ const msg=await channel.send({...payload,...farmBannerPayload()});
  current.listingId=msg.id;
  try{await client.db.set(key(guildId),rows);}catch(error){await msg.delete().catch(()=>{});throw error;}
  });
@@ -86,15 +99,14 @@ export function farmEmbed(session) {
  {name:branch+' Alt Accounts',value:arrow+' '+session.altAccounts+' alt account(s)'}
  ).setFooter({text:type+' Farm • '+duration+' minutes'});
  if(end)embed.setTimestamp(end*1000);
- const banner=process.env.FARM_BANNER_URL;
- if(banner&&/^https:\/\//i.test(banner))embed.setImage(banner);
+ embed.setImage('attachment://'+FARM_BANNER_NAME);
  return embed;
 }
 
 export async function refreshFarmMessage(client, session) {
   const channel = await client.channels.fetch(session.channelId).catch(() => null);
   const message = await channel?.messages.fetch(session.messageId).catch(() => null);
-  if (message) await message.edit({ embeds: [farmEmbed(session)], components: session.completed ? [] : farmButtons(session) });
+  if (message) await message.edit({ embeds: [farmEmbed(session)], components: session.completed ? [] : farmButtons(session), ...farmBannerPayload(message) });
 }
 
 export function farmCompletionEmbed(r){

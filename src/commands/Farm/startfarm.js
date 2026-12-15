@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, MessageFlags } from 'discord.js';
 import { farmConfig } from '../../services/farm/config.js';
-import { canHost, getActiveFarm, saveActiveFarm, farmEmbed, farmButtons, announceFarmStart } from '../../services/farm/sessionService.js';
+import { canHost, getActiveFarm, saveActiveFarm, farmEmbed, farmButtons, farmBannerPayload, announceFarmStart } from '../../services/farm/sessionService.js';
 
 export default {
   data: new SlashCommandBuilder().setName('startfarm').setDescription('Start a farm session (hosts only)')
@@ -15,7 +15,7 @@ export default {
     if (!channel?.send || (channel.guildId ?? channel.guild?.id) !== interaction.guildId) return interaction.reply({ content: 'Use this command in a sendable server channel.', flags: MessageFlags.Ephemeral });
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const session = { hostId: interaction.user.id, type: interaction.options.getString('type'), altAccounts: interaction.options.getInteger('altaccounts'), players: [], startedAt: Date.now(), fullStartedAt: interaction.options.getInteger('altaccounts') === 11 ? Date.now() : null, channelId: channel.id };
-    const message = await channel.send({ embeds: [farmEmbed(session)], components: farmButtons(session) });
+    const message = await channel.send({ embeds: [farmEmbed(session)], components: farmButtons(session), ...farmBannerPayload() });
     session.messageId = message.id;
     try { await saveActiveFarm(client, interaction.guildId, session); }
     catch (error) { await message.delete().catch(() => {}); throw error; }
