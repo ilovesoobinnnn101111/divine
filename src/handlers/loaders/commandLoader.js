@@ -239,7 +239,7 @@ function prepareCommandsForRegistration(commands) {
 
 async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
     const testGuildId = process.env.TEST_GUILD_ID?.trim();
-    const retiredCommandNames = new Set(['arcade','vouch','pay','altcheck','altlogs','altstats','altsettings','altwhitelist','boosterweekly','boostermonthly','rankboostcalculator','lordboostcalculator','watcher-setup','watcher-panel','watcher-report']);
+    const retiredCommandNames = new Set(['arcade','vouch','boostvouchs','pay','altcheck','altlogs','altstats','altsettings','altwhitelist','boosterweekly','boostermonthly','rankboostcalculator','lordboostcalculator','watcher-setup','watcher-panel','watcher-report']);
     if (!['alt','boostcalculator','watcher','boosterreport'].every(name=>commands.some(c=>c.name===name))) throw new Error('Consolidated command missing; registration aborted');
     commands = commands.filter(c=>!retiredCommandNames.has(c.name));
     const farmCommands = commands.filter(command => client.commands.get(command.name)?.registrationScope === 'guild' || command.name === 'boosterhelp' || command.name === 'promoterhelp' || command.name === 'boosterearnings' || command.name === 'boosterpayment' || command.name === 'cancelboostrequest' ||
@@ -307,7 +307,7 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
   command.name === 'quotastatus' ||
   command.name === 'renewfarm' ||
   command.name === 'activefarms' ||
-  command.name === 'startfarm' || command.name === 'farmhelp' || command.name === 'cancelfarm' || command.name === 'endfarmearly' || command.name === 'hostcheck' || command.name === 'hostleaderboard' || command.name === 'hostlog' || command.name === 'mylogs' || command.name === 'reportplayer' || command.name === 'resetlogs' || command.name === 'searchlogs' || command.name === 'vouchhost' || command.name === 'hostvouchs' || command.name === 'boostvouchs' || command.name === 'vouchstats');
+  command.name === 'startfarm' || command.name === 'farmhelp' || command.name === 'cancelfarm' || command.name === 'endfarmearly' || command.name === 'hostcheck' || command.name === 'hostleaderboard' || command.name === 'hostlog' || command.name === 'mylogs' || command.name === 'reportplayer' || command.name === 'resetlogs' || command.name === 'searchlogs' || command.name === 'vouchhost' || command.name === 'hostvouchs' || command.name === 'vouchstats');
     if (testGuildId) {
         if (!/^\d{17,20}$/.test(testGuildId)) throw new Error('TEST_GUILD_ID must be a valid Discord server ID');
         if (!clientId) throw new Error('CLIENT_ID is required for slash command registration');
