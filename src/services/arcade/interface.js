@@ -1,3 +1,4 @@
+import { hasCoinAccess, COIN_ACCESS_DENIED } from './access.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder } from 'discord.js';
 import { ArcadeError, DAILY_AMOUNT, DAILY_MS, format, handValue, cardLabel, multiplier, play, verifyRound, replayRound, replayAmount, canReplay } from './game.js';
 import { walletTransaction } from './store.js';
@@ -176,6 +177,7 @@ export async function handleArcadeButton(i,client,args){
  if(!allowed(i))return i.reply({content:'Coins are only available in the configured Divine server.',flags:MessageFlags.Ephemeral});
  const owner=args.length===4?args[0]:null;
  if(owner&&owner!==i.user.id)return i.reply({content:'Only the player who started this game can use its buttons.',flags:MessageFlags.Ephemeral});
+ if(!hasCoinAccess(i))return i.reply({content:COIN_ACCESS_DENIED,flags:MessageFlags.Ephemeral});
  const [id,rev,action]=args.length===4?args.slice(1):args;
  if(!/^[0-9a-f-]{36}$/.test(id||'')||!/^\d+$/.test(rev||'')||typeof action!=='string')return i.reply({content:'Invalid coin game control.',flags:MessageFlags.Ephemeral});
  try{

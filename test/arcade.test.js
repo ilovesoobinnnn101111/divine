@@ -5,6 +5,7 @@ import { gameView, walletView, fairView, canGrant } from '../src/services/arcade
 import command from '../src/commands/Economy/coins.js';
 const seed='ab'.repeat(32),id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const player={id:'1',username:'Tester',displayAvatarURL:()=> 'https://example.com/avatar.png'};
+const accessMember={roles:{cache:new Map([['1571956072892342291',{}]])}};
 const funded=()=>({...defaultWallet(),coins:10000});
 const controls=p=>p.components.slice(1);
 const container=p=>p.components[0].toJSON();
@@ -58,7 +59,7 @@ test('public coin and balance commands defer without ephemeral flags, with owner
   const conn={async query(sql){if(sql.startsWith('SELECT state'))return {rows:[{state:defaultWallet()}]};return {rows:[],rowCount:1};},release(){}};
   const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
   const deferred=[];const replies=[];
-  const i={guildId:'guild',user:player,id:'interaction',options:{getSubcommand:()=> 'daily',getUser:()=>null},deferReply:async(...args)=>{deferred.push(args);i.deferred=true;},editReply:async p=>{replies.push(p);}};
+  const i={guildId:'guild',member:accessMember,user:player,id:'interaction',options:{getSubcommand:()=> 'daily',getUser:()=>null},deferReply:async(...args)=>{deferred.push(args);i.deferred=true;},editReply:async p=>{replies.push(p);}};
   await command.execute(i,null,client);await balance.execute(i,null,client);
   assert.deepEqual(deferred,[[],[]]);assert.equal(replies.length,2);assert.match(header(replies[0]),/DAILY CLAIMED/);assert.match(header(replies[1]),/BALANCE/);
   const w=funded(),r=begin(w,'crash',100,{},seed,id);
@@ -123,7 +124,7 @@ test('successful public replay dispatch starts a new round; stale clicks cannot 
   const conn={async query(sql,params){if(sql.startsWith('SELECT state'))return {rows:[{state:structuredClone(state)}]};
    if(sql.startsWith('UPDATE divine_arcade_wallets'))state=JSON.parse(params[2]);return {rows:[],rowCount:1};},release(){}};
   const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
-  let payload,error;const i={guildId:'guild',user:player,deferUpdate:async()=>{i.deferred=true;},editReply:async p=>{payload=p;},followUp:async p=>{error=p;}};
+  let payload,error;const i={guildId:'guild',member:accessMember,user:player,deferUpdate:async()=>{i.deferred=true;},editReply:async p=>{payload=p;},followUp:async p=>{error=p;}};
   await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,before-100+state.last.payout);assert.match(header(payload),/RESULT/);assert.equal(controls(payload)[0].components.length,3);const settled=state.coins;
   await handleArcadeButton(i,client,button.custom_id.split(':').slice(1));assert.equal(state.coins,settled);assert.match(error.content,/no longer replayable/);
  }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
@@ -219,7 +220,7 @@ test('new slash rounds skip the ready confirmation and reserve coins only once',
  try{
   let state=funded(),payload;const conn={async query(sql,params){if(sql.startsWith('SELECT state'))return {rows:[{state:structuredClone(state)}]};if(sql.startsWith('UPDATE divine_arcade_wallets'))state=JSON.parse(params[2]);return {rows:[],rowCount:1};},release(){}};
   const client={db:{db:{pool:{connect:async()=>conn}},isAvailable:()=>true}};
-  const i={guildId:'guild',user:player,options:{getSubcommand:()=> 'mines',getInteger:k=>k==='wager'?100:3},deferReply:async()=>{i.deferred=true},editReply:async p=>payload=p};
+  const i={guildId:'guild',member:accessMember,user:player,options:{getSubcommand:()=> 'mines',getInteger:k=>k==='wager'?100:3},deferReply:async()=>{i.deferred=true},editReply:async p=>payload=p};
   await command.execute(i,null,client);assert.equal(state.active.phase,'playing');assert.equal(state.coins,9900);assert.equal(controls(payload).length,5);assert.doesNotMatch(header(payload),/READY/);
  }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
 });
@@ -264,4 +265,38 @@ test('positive and negative profit/net use the requested animated emojis; zero i
  const w=funded();let r=begin(w,'crash',100,{},seed,id);r=play(w,id,0,'start');r=play(w,id,r.revision,'abandon');
  assert.ok(stats(gameView(player,w,r)).includes(loss));
  assert.ok(!stats(gameView(player,w,r)).includes(win));
+});
+
+test('coin access is limited to exactly four roles, with no permission bypass',async()=>{
+ const {hasCoinAccess,COIN_ACCESS_ROLE_IDS}=await import('../src/services/arcade/access.js');
+ const ids=['1571956072892342291','1571956072896532673','1571956072934154370','1571956072942411897'];
+ assert.deepEqual(COIN_ACCESS_ROLE_IDS,ids);
+ for(const role of ids){
+  assert.equal(hasCoinAccess({guildId:'guild',member:{roles:{cache:new Map([[role,{}]])}}}),true);
+  assert.equal(hasCoinAccess({guildId:'guild',member:{roles:[role]}}),true);
+ }
+ assert.equal(hasCoinAccess({guildId:'guild',member:{roles:{cache:new Map([['other',{}]])}},memberPermissions:{has:()=>true}}),false);
+ assert.equal(hasCoinAccess({guildId:'guild'}),false);
+ assert.equal(hasCoinAccess({member:accessMember}),false);
+});
+test('unapproved members cannot start any coin subcommand, read balance, or use old buttons',async()=>{
+ const {default:balance}=await import('../src/commands/Economy/balance.js');
+ const {handleArcadeButton}=await import('../src/services/arcade/interface.js');
+ const prev=process.env.TEST_GUILD_ID;process.env.TEST_GUILD_ID='guild';
+ try{
+  let responses=[];
+  const i={guildId:'guild',user:player,member:{roles:{cache:new Map()}},memberPermissions:{has:()=>true},
+   options:{getSubcommand:()=>'',getUser:()=>null},reply:async p=>responses.push(p),
+   deferReply:async()=>assert.fail('Unauthorized command deferred'),deferUpdate:async()=>assert.fail('Unauthorized button deferred')};
+  for(const sub of [...GAMES,'daily','resume','abandon','fair']){
+   i.options.getSubcommand=()=>sub;
+   await command.execute(i,null,null);
+  }
+  await balance.execute(i,null,null);
+  for(const action of ['start','stand','cashout','replay-same','replay-half','replay-double']){
+   await handleArcadeButton(i,null,[player.id,id,'0',action]);
+  }
+  assert.equal(responses.length,GAMES.length+4+1+6);
+  for(const response of responses){assert.match(response.content,/do not have a role/);assert.equal(response.flags,64);}
+ }finally{if(prev===undefined)delete process.env.TEST_GUILD_ID;else process.env.TEST_GUILD_ID=prev;}
 });

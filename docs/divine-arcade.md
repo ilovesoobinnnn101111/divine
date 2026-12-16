@@ -5,6 +5,10 @@ purchased, sold, redeemed, exchanged for cash, or used for paid
 roles, boosts, prizes, or the existing economy/shop. The single /balance command displays this wallet; legacy economy data remains
 unchanged and separate. Members may donate these free virtual coins to other members of the same guild; there is no cash value or redemption. /coins groups the games to conserve Discord command slots. The configured TEST_GUILD_ID (if set) or GUILD_ID is required.
 
+## Role access
+
+Only members holding at least one of these roles may use /balance, /gamble, or player-facing /coins subcommands (including daily, fair, resume, and abandon), or click the coin game controls: `1571956072892342291`, `1571956072896532673`, `1571956072934154370`, `1571956072942411897`. Membership is checked on every interaction, including replay and cash out. Administrators must also hold one of these roles to play. Administrative emoji setup, /give, and /donate permissions are unchanged.
+
 ## Commands
 
 - /balance — coins, completed games, wins, net game profit, voice earnings today.

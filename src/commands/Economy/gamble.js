@@ -1,4 +1,5 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { hasCoinAccess, COIN_ACCESS_DENIED } from '../../services/arcade/access.js';
+import { SlashCommandBuilder, MessageFlags } from 'discord.js';
 import { createEmbed, successEmbed, infoEmbed, warningEmbed } from '../../utils/embeds.js';
 import { getEconomyData, setEconomyData } from '../../utils/economy.js';
 import { withErrorHandling, createError, ErrorTypes } from '../../utils/errorHandler.js';
@@ -23,6 +24,7 @@ export default {
         ),
 
     execute: withErrorHandling(async (interaction, config, client) => {
+        if (!hasCoinAccess(interaction)) return interaction.reply({content: COIN_ACCESS_DENIED, flags: MessageFlags.Ephemeral});
         const deferred = await InteractionHelper.safeDefer(interaction);
         if (!deferred) return;
             

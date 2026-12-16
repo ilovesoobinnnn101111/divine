@@ -1,3 +1,4 @@
+import { hasCoinAccess, COIN_ACCESS_DENIED } from '../../services/arcade/access.js';
 import { SlashCommandBuilder, MessageFlags } from 'discord.js';
 import { GAMES, MAX_WAGER, ArcadeError, begin, daily, play } from '../../services/arcade/game.js';
 import { walletTransaction } from '../../services/arcade/store.js';
@@ -34,6 +35,7 @@ export default {data,slashOnly:true,registrationScope:'guild',
     return await i.editReply({content:'**Divine Coins emoji setup**\n'+summary+'\nExisting emojis were not changed.',allowedMentions:{parse:[]}});
    }catch(e){console.error('[arcade emoji setup]',e.stack||e.message);return i.editReply({content:'Emoji setup could not finish. Check that Divine has Create Expressions, then try again.',allowedMentions:{parse:[]}});}
   }
+  if(!hasCoinAccess(i))return i.reply({content:COIN_ACCESS_DENIED,flags:MessageFlags.Ephemeral});
   try{
    await i.deferReply();
    const {wallet,result}=await walletTransaction(client,i.guildId,i.user.id,w=>{
