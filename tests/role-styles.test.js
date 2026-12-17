@@ -19,11 +19,12 @@ test('Unicode, custom emojis and icon removal only; rejects external URLs and pl
  assert.equal(roleIconOptions('https://example.com/image.png'),null);
  assert.equal(roleIconOptions('normal'),null);
 });
-function setup({allow=true,roleIds=[],hierarchy=1,editable=true,managed=false,features=[GuildFeature.RoleIcons,GuildFeature.EnhancedRoleColors],duplicate=false}={}){
+function setup({allow=true,roleIds=[],hierarchy=1,editable=true,managed=false,features=[GuildFeature.RoleIcons,GuildFeature.EnhancedRoleColors],duplicate=false,roleName='Royal Member',additional=[]}={}){
  const edits=[],replies=[];
- const role={id:roleId,name:'Royal Member',permissions:0n,editable,managed,edit:async options=>edits.push(options)};
+ const role={id:roleId,name:roleName,permissions:0n,editable,managed,edit:async options=>edits.push(options)};
  const roles=new Map([[roleId,role]]);
  if(duplicate)roles.set('another',{...role,id:'another'});
+ for(const [id,name] of additional)roles.set(id,{...role,id,name});
  const guild={id:guildId,ownerId:'owner',features,roles:{fetch:async()=>roles},members:{me:{permissions:{has:()=>true}}}};
  const member={id:'actor',guild,permissions:{has:p=>p===PermissionFlagsBits.ManageRoles?allow:true},roles:{highest:{comparePositionTo:()=>hierarchy},cache:new Map(roleIds.map(id=>[id,{}]))}};
  const message={guild,member,author:{id:'actor'},reply:async payload=>replies.push(payload)};
@@ -55,4 +56,23 @@ test('boost features required for gradients and icons; solid color still works',
  assert.equal(x.edits.length,0);
  assert.match(x.replies[0].embeds[0].description,/Enhanced Role Styles/);
  await x.run('.r color pink Royal Member');assert.equal(x.edits.length,1);
+});
+
+test('two colors without g resolve decorated role name, and name lookup works for icon, solid and explicit gradient',async()=>{
+ const x=setup({roleName:'♛ 𝓓𝓲𝓬𝓽𝓪𝓽𝓸𝓻 ♛'});
+ await x.run('.r color black white Dictator');
+ assert.deepEqual(x.edits[0].colors,{primaryColor:1,secondaryColor:0xffffff,tertiaryColor:null});
+ await x.run('.r color pink dictator');assert.equal(x.edits[1].colors.primaryColor,0xffc0cb);
+ await x.run('.r icon 🎀 Dictator');assert.equal(x.edits[2].unicodeEmoji,'🎀');
+ await x.run('.r color g pink white Dictator');assert.equal(x.edits[3].colors.secondaryColor,0xffffff);
+});
+test('an exact full role name starting with a color wins, partial ambiguity does not guess',async()=>{
+ const x=setup({roleName:'White Dictator',additional:[['other','Dictator']]});
+ await x.run('.r color black white Dictator');
+ assert.equal(x.edits[0].colors.secondaryColor,null);
+ const y=setup({roleName:'Dictator I',additional:[['other','Dictator II']]});
+ await y.run('.r color black white Dictator');assert.equal(y.edits.length,0);
+ assert.match(y.replies[0].embeds[0].description,/Multiple roles/);
+ const z=setup({roleName:'Head Dictator'});
+ await z.run('.r color pink Dictator');assert.equal(z.edits.length,1);
 });

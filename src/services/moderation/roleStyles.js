@@ -46,6 +46,34 @@ export function parseRoleStyleCommand(content){
  if(!role)return {error:'Specify a role by mention, ID, or exact name.'};
  return {type:secondary===null?'solid':'gradient',primary,secondary,role};
 }
+const normalizedName=value=>String(value).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+export function findRoleMatches(roles,name,{partial=true}={}){
+ const id=name.match(/^<@&(\d{17,20})>$/)?.[1]||(/^\d{17,20}$/.test(name)?name:null);
+ if(id)return [roles.get(id)].filter(Boolean);
+ const all=[...roles.values()];
+ const exact=all.filter(role=>role.name.toLowerCase()===name.toLowerCase());
+ if(exact.length)return exact;
+ const query=normalizedName(name);
+ if(!query)return [];
+ const normalized=all.filter(role=>normalizedName(role.name)===query);
+ if(normalized.length)return normalized;
+ if(partial&&query.length>=3)return all.filter(role=>normalizedName(role.name).includes(query));
+ return [];
+}
+export function resolveRoleStyle(roles,parsed){
+ // Preserve actual names like "White Dictator" for a single color.
+ let matches=findRoleMatches(roles,parsed.role,{partial:false});
+ if(matches.length)return {parsed,matches};
+ if(parsed.type==='solid'){
+  const [possibleColor,remainder]=takeToken(parsed.role);
+  const secondary=parseRoleColor(possibleColor),name=unquote(remainder.trim());
+  if(secondary!==null&&name){
+   matches=findRoleMatches(roles,name);
+   if(matches.length)return {parsed:{...parsed,type:'gradient',secondary,role:name},matches};
+  }
+ }
+ return {parsed,matches:findRoleMatches(roles,parsed.role)};
+}
 export function roleIconOptions(value){
  if(/^(none|remove|clear)$/i.test(value))return {icon:null,unicodeEmoji:null};
  const emoji=value.match(/^<a?:[A-Za-z0-9_]{2,32}:(\d{17,20})>$/);
@@ -56,7 +84,7 @@ export function roleIconOptions(value){
  return null;
 }
 export async function handleRoleStyleMessage(message){
- const parsed=parseRoleStyleCommand(message.content);
+ let parsed=parseRoleStyleCommand(message.content);
  if(!parsed)return false;
  if(!message.guild||message.author?.bot)return true;
  const {guild,member:actor}=message;
@@ -65,6 +93,12 @@ export async function handleRoleStyleMessage(message){
  if(!actor||!(owner||hasUniversalCommandAccess(actor,guild.id)||actor.permissions?.has(PermissionFlagsBits.ManageRoles)))return reply('You need Manage Roles permission.');
  if(!guild.members.me?.permissions.has(PermissionFlagsBits.ManageRoles))return reply('Divine needs Manage Roles permission.');
  if(parsed.error)return reply(parsed.error);
+ try{
+  const roles=await guild.roles.fetch();
+  const resolved=resolveRoleStyle(roles,parsed);
+  parsed=resolved.parsed;
+  const matches=resolved.matches;
+  if(matches.length!==1)return reply(matches.length?'Multiple roles match that name. Mention the intended role or type its full name.':'Role not found. Type the role name, mention, or ID.');
  let options,description,swatch;
  if(parsed.type==='icon'){
   options=roleIconOptions(parsed.icon);
@@ -77,11 +111,6 @@ export async function handleRoleStyleMessage(message){
   swatch=parsed.primary;
   description=parsed.type==='gradient'?'Set the gradient ('+formatHex(parsed.primary)+' → '+formatHex(parsed.secondary)+') for':'Set the color ('+formatHex(parsed.primary)+') for';
  }
- try{
-  const roleId=parsed.role.match(/^<@&(\d{17,20})>$/)?.[1]||(/^\d{17,20}$/.test(parsed.role)?parsed.role:null);
-  const roles=await guild.roles.fetch();
-  const matches=roleId?[roles.get(roleId)].filter(Boolean):[...roles.values()].filter(r=>r.name.toLowerCase()===parsed.role.toLowerCase());
-  if(matches.length!==1)return reply(matches.length?'Multiple roles have that name. Mention the intended role.':'Role not found.');
   const role=matches[0];
   if(role.id===guild.id||role.managed||!role.editable)return reply('That role cannot be managed by Divine.');
   if(!owner&&(actor.roles.highest.comparePositionTo(role)<=0||!actor.permissions.has(role.permissions)))return reply('You cannot manage that role.');
