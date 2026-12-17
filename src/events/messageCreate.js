@@ -1,3 +1,4 @@
+import { handleAntiRaid } from '../services/moderation/antiRaid.js';
 import { handleTimezoneMessage } from '../services/farm/timezones.js';
 import { Events } from 'discord.js';
 import { logger } from '../utils/logger.js';
@@ -28,6 +29,9 @@ export default {
   async execute(message, client) {
     try {
       if (message.author.bot || !message.guild) return;
+      try {
+        if (await handleAntiRaid(message,client,{auditChannelId:async()=>{const cfg=await getGuildConfig(client,message.guild.id);return cfg?.logging?.channels?.audit||cfg?.logging?.channelId||cfg?.logChannelId;}})) return;
+      } catch(error) { logger.error('Anti-raid protection failed:',error); }
       if (await handleTimezoneMessage(message)) return;
 
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
