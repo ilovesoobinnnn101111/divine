@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 process.env.HOST_ROLE_ID='123456789012345678';
-const {farmPicker,handleFarmType,handleOtherDuration,handleFarmAltCount}=await import('../src/services/farm/farmSelection.js');
+const {farmPicker,handleFarmType,handleOtherDuration,handleFarmAltEdit,handleFarmAltModal,handleFarmConfirm}=await import('../src/services/farm/farmSelection.js');
 const {farmEmbed,farmDuration,farmStartedEmbed,FARM_PINK,FARM_STARTED_GIF}=await import('../src/services/farm/sessionService.js');
 const {pinkProgress,ensurePinkProgress}=await import('../src/services/farm/pinkProgress.js');
 const owner='123456789012345679',guild='123456789012345680',msg='123456789012345681',now=Date.now();
@@ -31,12 +31,15 @@ test('only original host can select and duplicate clicks cannot duplicate farms'
  assert.equal(outsider.store.size,0);
  const {i,client,replies,store}=setup();
  await handleFarmType(i,client,[...args,'213']);
+ assert.equal(store.size,0);
+ const confirmArgs=[...args,'213','0'];
+ await handleFarmConfirm(i,client,confirmArgs);
  const farm=[...store.values()][0][0];
  assert.equal(farm.type,'213'); assert.equal(farm.messageId,msg);
  assert.equal(farmDuration(farm),60);
- assert.equal(replies[0].embeds[0].data.image.url,'attachment://farm-banner.png');
- await handleFarmType(i,client,[...args,'213']);
- assert.match(replies[1].content,/already have/);
+ assert.equal(replies[1].embeds[0].data.image.url,'attachment://farm-banner.png');
+ await handleFarmConfirm(i,client,confirmArgs);
+ assert.match(replies[2].content,/already have/);
  assert.equal([...store.values()][0].length,1);
 });
 test('Other opens a modal and honors validated custom duration',async()=>{
@@ -45,6 +48,8 @@ test('Other opens a modal and honors validated custom duration',async()=>{
  assert.match(replies[0].data.custom_id,/farm_otherduration/);
  i.fields={getTextInputValue:()=> '45'};
  await handleOtherDuration(i,client,args);
+ assert.equal(store.size,0);
+ await handleFarmConfirm(i,client,[...args,'OTHER','45']);
  assert.equal(farmDuration([...store.values()][0][0]),45);
  assert.equal(farmDuration('222'),30);assert.equal(farmDuration('HYBRID'),60);assert.equal(farmDuration('336'),60);
 });
@@ -66,33 +71,33 @@ test('progress uploads real animated GIFs only once and then reuses them',async(
  const a=await ensurePinkProgress(client),b=await ensurePinkProgress(client);assert.deepEqual(a,b);assert.equal(uploaded,5);
 });
 
-test('alt dropdown offers 0–11, preserves prefill and carries selection into recruitment',async()=>{
+test('type selection precedes alt button; modal count is carried to recruitment',async()=>{
  const {i,client,replies,store}=setup();
- const menu=farmPicker(i,2,now).components[0].toJSON().components[0];
- assert.equal(menu.type,3);
- assert.deepEqual(menu.options.map(o=>o.value),Array.from({length:12},(_,n)=>String(n)));
- assert.equal(menu.options.filter(o=>o.default).length,1);
- assert.equal(menu.options[2].default,true);
- i.values=['4'];
- await handleFarmAltCount(i,client,[owner,String(now)]);
- const updated=replies[0];
- assert.match(updated.embeds[0].data.footer.text,/4 alt account/);
- const button=updated.components[1].toJSON().components[0];
- assert.equal(button.custom_id,'farm_picktype:'+owner+':'+now+':4:222');
- await handleFarmType(i,client,button.custom_id.split(':').slice(1));
- const farm=[...store.values()][0][0];
- assert.equal(farm.altAccounts,4);
- assert.equal(farm.players.length,0);
+ const picker=farmPicker(i,2,now);
+ assert.ok(picker.components.flatMap(row=>row.toJSON().components).every(c=>c.type===2&&c.custom_id.startsWith('farm_picktype:')));
+ await handleFarmType(i,client,[owner,String(now),'2','222']);
+ assert.equal(store.size,0);
+ const [edit,start]=replies[0].components[0].toJSON().components;
+ assert.equal(edit.label,'Add Alt Accounts');assert.equal(start.label,'Start Farm');
+ assert.match(replies[0].embeds[0].data.description,/Alt accounts:\*\* 2/);
+ await handleFarmAltEdit(i,client,edit.custom_id.split(':').slice(1));
+ const modal=replies[1].toJSON();assert.match(modal.custom_id,/farm_altmodal:/);
+ i.fields={getTextInputValue:()=> '4'};
+ await handleFarmAltModal(i,client,modal.custom_id.split(':').slice(1));
+ const updated=replies[2].components[0].toJSON().components[1];
+ assert.equal(updated.custom_id,'farm_confirm:'+owner+':'+now+':4:222:0');
+ assert.equal(store.size,0);
+ await handleFarmConfirm(i,client,updated.custom_id.split(':').slice(1));
+ const farm=[...store.values()][0][0];assert.equal(farm.altAccounts,4);assert.equal(farm.players.length,0);
 });
-test('alt dropdown rejects other users, expired menus, invalid counts and active farm overwrites',async()=>{
- for(const [user,issued,values] of [[owner,now,['12']],[owner,now,['-1']],[owner,now,['1','2']],[owner,now-901000,['2']],['123456789012345683',now,['2']]]){
-  const {i,client,replies,store}=setup(user);i.values=values;
-  await handleFarmAltCount(i,client,[owner,String(issued)]);
-  assert.match(replies[0].content,/Only the host/);assert.equal(store.size,0);
+test('invalid, expired or foreign alt edit and confirmation cannot create or alter farms',async()=>{
+ for(const [user,issued,value] of [[owner,now,'12'],[owner,now,'-1'],[owner,now-901000,'2'],['123456789012345683',now,'2']]){
+  const {i,client,replies,store}=setup(user);i.fields={getTextInputValue:()=>value};
+  await handleFarmAltModal(i,client,[owner,String(issued),'0','222','0']);
+  assert.match(replies[0].content,/Only the host|whole number/);assert.equal(store.size,0);
  }
  const {i,client,replies,store}=setup();
- await handleFarmType(i,client,[...args,'222']);
- i.values=['4'];await handleFarmAltCount(i,client,[owner,String(now)]);
- assert.match(replies[1].content,/already have/);
- assert.equal([...store.values()][0][0].altAccounts,0);
+ await handleFarmConfirm(i,client,[...args,'222','0']);
+ i.fields={getTextInputValue:()=> '4'};await handleFarmAltModal(i,client,[...args,'222','0']);
+ assert.match(replies[1].content,/already have/);assert.equal([...store.values()][0][0].altAccounts,0);
 });
