@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, MessageFlags, EmbedBuilder, escapeMarkdown } from 'discord.js';
 import { appendRecord } from '../../services/farm/records.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole } from '../../services/farm/config.js';
 
 const ids = name => (process.env[name] || '').split(',').map(x => x.trim()).filter(Boolean);
 export default {
@@ -16,7 +16,7 @@ export default {
     if (!interaction.inGuild() || (process.env.TEST_GUILD_ID && interaction.guildId !== process.env.TEST_GUILD_ID))
       return interaction.reply({ content: 'This command is only available in the test server.', flags: MessageFlags.Ephemeral });
     const authorized = ['HOST_MANAGER_ROLE_ID','HOST_TRAINER_ROLE_ID','WATCHER_ROLE_ID','OWNER_ROLE_ID']
-      .some(k => memberHasFarmRole(interaction.member, ids(k)));
+      .some(k => memberHasFarmCommandRole(interaction.member, ids(k)));
     if (!authorized)
       return interaction.reply({ content: 'Host Manager, Host Trainer, Watcher, or Owner role required.', flags: MessageFlags.Ephemeral });
     const channelId = process.env.WATCHER_REPORT_CHANNEL_ID?.trim() || '1571956074347630761';

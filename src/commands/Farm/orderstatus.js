@@ -1,7 +1,7 @@
 import {earningsText,money} from '../../services/farm/boosterEarnings.js';
 import { SlashCommandBuilder, EmbedBuilder, MessageFlags } from 'discord.js';
 import { readRecords } from '../../services/farm/records.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole } from '../../services/farm/config.js';
 
 const managerRoles = () => (process.env.BOOSTER_MANAGER_ROLE_ID || '').split(',').map(x => x.trim()).filter(Boolean);
 const emoji = { Pending:'🟡', 'In Progress':'🔵', Completed:'✅', Cancelled:'❌', Failed:'⚠️' };
@@ -19,7 +19,7 @@ export default {
     const orders = await readRecords(client, interaction.guildId, 'boosterOrders');
     const a = orders.find(x => x.order_id === orderId);
     if (!a) return interaction.editReply(`Order \`${orderId}\` was not found.`);
-    const manager = memberHasFarmRole(interaction.member, managerRoles());
+    const manager = memberHasFarmCommandRole(interaction.member, managerRoles());
     if (!manager && a.booster_id !== interaction.user.id)
       return interaction.editReply('Only the assigned booster or a Booster Manager can view this order.');
     const history = (Array.isArray(a.status_history) ? a.status_history : []).slice(-5)

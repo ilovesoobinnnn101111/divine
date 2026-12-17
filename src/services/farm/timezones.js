@@ -1,3 +1,4 @@
+import { hasUniversalCommandAccess } from './config.js';
 import { EmbedBuilder } from 'discord.js';
 import { logger } from '../../utils/logger.js';
 const CHANNEL='1571956075018846230';
@@ -33,7 +34,7 @@ export function manualTimezoneEmbed(now=new Date()){
 const cooldown=new Map();
 export async function handleTimezoneMessage(message){
  if(message.content.trim().toLowerCase()!=='!timezone'||message.guild.id!==guildId())return false;
- if(!message.member?.roles.cache.has(HOST)){await message.reply({content:'Host role required.',allowedMentions:{repliedUser:false}});return true;}
+ if(!hasUniversalCommandAccess(message.member,message.guild.id)&&!message.member?.roles.cache.has(HOST)){await message.reply({content:'Host role required.',allowedMentions:{repliedUser:false}});return true;}
  const now=Date.now();
  if(now-(cooldown.get(message.author.id)||0)<15000)return true;
  cooldown.set(message.author.id,now);

@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } from 'discord.js';
 import { readRecords } from '../../services/farm/records.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole } from '../../services/farm/config.js';
 
 const managerRoles = () => (process.env.BOOSTER_MANAGER_ROLE_ID || '').split(',').map(x => x.trim()).filter(Boolean);
 
@@ -11,7 +11,7 @@ export default {
   async execute(interaction, guildConfig, client) {
     if (!interaction.inGuild() || (process.env.TEST_GUILD_ID && interaction.guildId !== process.env.TEST_GUILD_ID))
       return interaction.reply({ content: 'Test server only.', flags: MessageFlags.Ephemeral });
-    if (!memberHasFarmRole(interaction.member, managerRoles()))
+    if (!memberHasFarmCommandRole(interaction.member, managerRoles()))
       return interaction.reply({ content: 'Booster Manager role required.', flags: MessageFlags.Ephemeral });
     if (!client.db?.isAvailable?.())
       return interaction.reply({ content: 'PostgreSQL unavailable; nothing restored.', flags: MessageFlags.Ephemeral });

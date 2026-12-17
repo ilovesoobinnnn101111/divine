@@ -1,9 +1,9 @@
 import { SlashCommandBuilder, MessageFlags, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole } from '../../services/farm/config.js';
 
 const ids = name => (process.env[name] || '').split(',').map(x => x.trim()).filter(Boolean);
 export const sessions = new Map();
-export const authorized = member => ['HOST_MANAGER_ROLE_ID','HOST_TRAINER_ROLE_ID','WATCHER_ROLE_ID','OWNER_ROLE_ID'].some(k => memberHasFarmRole(member, ids(k)));
+export const authorized = member => ['HOST_MANAGER_ROLE_ID','HOST_TRAINER_ROLE_ID','WATCHER_ROLE_ID','OWNER_ROLE_ID'].some(k => memberHasFarmCommandRole(member, ids(k)));
 export function panel(state) {
   const embed = new EmbedBuilder().setColor(0xFFFFFF).setTitle('<a:001_sparkles:1575070315724279918> Watcher Trial Evaluation')
     .setDescription(`<:gs_white_butterfly:1573946745577279608> **Trial Host:** <@${state.trialHostId}>\n<:x_whitearrow:1575129831988002968> **Farm Type:** ${state.farmType}\n<:x_whitearrow:1575129831988002968> **Rules Said:** ${state.rulesSaid ? 'Yes' : 'No'}\n<:x_whitearrow:1575129831988002968> **Disconnect:** ${state.dcOccurred ? 'Yes' : 'No'}\n<:x_whitearrow:1575129831988002968> **Griefing/Trolling:** ${state.griefTroll ? 'Yes' : 'No'}\n\nSet the farm type and checklist below. Use **Open Form & Submit** when the checklist is ready. Your existing \`/watcher report\` command also remains available.`)

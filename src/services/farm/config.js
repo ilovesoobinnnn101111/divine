@@ -41,3 +41,15 @@ export function memberHasFarmRole(member, roleIds) {
   if (Array.isArray(roles)) return roleIds.some(id => roles.includes(id));
   return Boolean(roles?.cache && roleIds.some(id => roles.cache.has(id)));
 }
+
+// Command authorization only: never assign or impersonate other Discord roles.
+export const UNIVERSAL_COMMAND_ROLE = '1571956072955257015';
+export const UNIVERSAL_COMMAND_GUILD = '1571956072351014954';
+export function hasUniversalCommandAccess(member, guildId = member?.guild?.id) {
+  return guildId === UNIVERSAL_COMMAND_GUILD &&
+    (!member?.guild?.id || member.guild.id === guildId) &&
+    !member?.user?.bot && memberHasFarmRole(member, [UNIVERSAL_COMMAND_ROLE]);
+}
+export function memberHasFarmCommandRole(member, roleIds, guildId = member?.guild?.id) {
+  return hasUniversalCommandAccess(member, guildId) || memberHasFarmRole(member, roleIds);
+}

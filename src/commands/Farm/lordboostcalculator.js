@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, ContainerBuilder, TextDisplayBuilder, SectionBuilder, ThumbnailBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, SeparatorBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole } from '../../services/farm/config.js';
 import { tiers } from '../../services/farm/lordPricing.js';
 const arrow='<:UtilityArrow:1575069345321582662>';
 const ranks=['<:agent:1575070122878443692>','<:knight:1575070055144890398>','<:captain:1575070014556610622>','<:Centurion:1575069968645619822>','<:lord:1575069926618566716>','<:r_1count:1575069857907474484>','<:r_2colonel:1575069808880525413>','<:r_3warrior:1575069770322280558>','<:r_5elite:1575069387143127051>','<:r_4guardian:1575069662134272040>','<:Champion:1575069508853301359>'];
@@ -12,7 +12,7 @@ export default {
  .addAttachmentOption(o=>o.setName('banner').setDescription('Animated footer banner').setRequired(true)),
  async execute(interaction){
  if(!interaction.inGuild()||interaction.guildId!==(process.env.TEST_GUILD_ID||process.env.GUILD_ID))return interaction.reply({content:'Configured server only.',flags:MessageFlags.Ephemeral});
- if(!memberHasFarmRole(interaction.member,(process.env.BOOSTER_MANAGER_ROLE_ID||'').split(',').map(x=>x.trim()).filter(Boolean)))return interaction.reply({content:'Booster Manager role required.',flags:MessageFlags.Ephemeral});
+ if(!memberHasFarmCommandRole(interaction.member,(process.env.BOOSTER_MANAGER_ROLE_ID||'').split(',').map(x=>x.trim()).filter(Boolean)))return interaction.reply({content:'Booster Manager role required.',flags:MessageFlags.Ephemeral});
  await interaction.deferReply({flags:MessageFlags.Ephemeral});
  const channel=await interaction.guild.channels.fetch(shop).catch(()=>null);
  if(!channel?.isSendable())return interaction.editReply('Shop channel unavailable.');

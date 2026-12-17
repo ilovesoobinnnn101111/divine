@@ -1,3 +1,4 @@
+import { hasUniversalCommandAccess } from './config.js';
 import { farmConfig } from './config.js';
 
 function requireDatabase(client) {
@@ -42,7 +43,7 @@ export async function replaceRecords(client, guildId, kind, records) {
   await withRecordLock(client, guildId, kind, () => client.db.set(key(guildId, kind), records));
 }
 export function isManager(member) {
-  return Boolean(member?.permissions?.has('ManageGuild') || farmConfig.roles.manager.some(id => member?.roles?.cache?.has(id)));
+  return Boolean(hasUniversalCommandAccess(member) || member?.permissions?.has('ManageGuild') || farmConfig.roles.manager.some(id => member?.roles?.cache?.has(id)));
 }
 export function canReport(member) {
   return isManager(member) || farmConfig.roles.reportPlayer.some(id => member?.roles?.cache?.has(id));

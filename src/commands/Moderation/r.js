@@ -1,3 +1,4 @@
+import { hasUniversalCommandAccess } from '../../services/farm/config.js';
 import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
 const CHECK='<a:00_check2:1581530056809779290>';
 const running=new Set();
@@ -10,7 +11,7 @@ export default {
  async execute(i){
   const respond=(text,success=false)=>i.reply({embeds:[{description:(success?CHECK+' ':'')+text}],allowedMentions:{parse:[],repliedUser:false}});
   const guild=i.guild,actor=i.member;
-  if(!guild||!actor?.permissions.has(PermissionFlagsBits.ManageRoles))return respond('You need Manage Roles permission.');
+  if(!guild||!(hasUniversalCommandAccess(actor,guild.id)||actor?.permissions.has(PermissionFlagsBits.ManageRoles)))return respond('You need Manage Roles permission.');
   if(!guild.members.me?.permissions.has(PermissionFlagsBits.ManageRoles))return respond('Divine needs Manage Roles permission.');
   const user=i.options.getUser('user'),name=i.options.getString('role')?.trim();
   if(!user||!name)return respond('Usage: `.r @member role name`');

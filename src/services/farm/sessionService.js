@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { postReviewPanel } from './reviews.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
-import { farmConfig, memberHasFarmRole } from './config.js';
+import { farmConfig, memberHasFarmCommandRole } from './config.js';
 import { ensurePinkProgress, pinkProgress } from './pinkProgress.js';
 import { appendRecord, withRecordLock } from './records.js';
 
@@ -25,7 +25,7 @@ export function farmBannerPayload(message) {
 const key = guildId => `${farmConfig.databasePrefix}${guildId}:active`;
 
 export function canHost(member) {
-  return memberHasFarmRole(member, [...farmConfig.roles.host, ...farmConfig.roles.manager]);
+  return memberHasFarmCommandRole(member, [...farmConfig.roles.host, ...farmConfig.roles.manager]);
 }
 
 export async function getActiveFarms(client,guildId){

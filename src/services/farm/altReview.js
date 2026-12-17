@@ -1,3 +1,4 @@
+import { hasUniversalCommandAccess } from './config.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { readRecords, withRecordLock } from './records.js';
 import { farmConfig } from './config.js';
@@ -5,7 +6,7 @@ export function altReviewRow(disabled=false){
  return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('alt_review:acknowledged').setLabel('Acknowledge').setStyle(ButtonStyle.Secondary).setDisabled(disabled),new ButtonBuilder().setCustomId('alt_review:dismissed').setLabel('Dismiss').setStyle(ButtonStyle.Secondary).setDisabled(disabled));
 }
 export async function handleAltReview(i,c){
- if(!i.isButton()||!i.inGuild()||i.guildId!==(process.env.TEST_GUILD_ID||process.env.GUILD_ID)||i.channelId!=='1571956074008027137'||i.message.author.id!==c.user.id||!i.memberPermissions?.has(PermissionFlagsBits.ManageGuild))return i.reply({content:'Not authorized.',flags:MessageFlags.Ephemeral});
+ if(!i.isButton()||!i.inGuild()||i.guildId!==(process.env.TEST_GUILD_ID||process.env.GUILD_ID)||i.channelId!=='1571956074008027137'||i.message.author.id!==c.user.id||!(hasUniversalCommandAccess(i.member,i.guildId)||i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)))return i.reply({content:'Not authorized.',flags:MessageFlags.Ephemeral});
  const status=i.customId.split(':')[1];
  if(!['acknowledged','dismissed'].includes(status))return i.reply({content:'Invalid review.',flags:MessageFlags.Ephemeral});
  await i.deferReply({flags:MessageFlags.Ephemeral});

@@ -1,3 +1,4 @@
+import { hasUniversalCommandAccess } from '../services/farm/config.js';
 // permissionGuard.js
 
 import { PermissionFlagsBits } from 'discord.js';
@@ -65,6 +66,7 @@ export function memberHasConfiguredModeratorRole(member, guildConfig) {
  * @returns {boolean}
  */
 export function memberHasModerationCommandAccess(member, guildConfig, requiredPermissions = null) {
+  if (hasUniversalCommandAccess(member)) return true;
   if (!member) {
     return false;
   }
@@ -93,6 +95,7 @@ export function memberHasModerationCommandAccess(member, guildConfig, requiredPe
  * @returns {boolean}
  */
 export function memberMeetsCommandPermissions(member, permissionBitfield, options = {}) {
+  if (hasUniversalCommandAccess(member)) return true;
   if (permissionBitfield == null) {
     return true;
   }
@@ -149,7 +152,7 @@ export async function checkModerationPermissions(
  * @returns {Promise<boolean>} true when the member may proceed
  */
 export async function enforceDefaultCommandPermissions(interaction, command, context = {}) {
-  if (isBotOwner(interaction.user?.id)) {
+  if (hasUniversalCommandAccess(interaction.member, interaction.guildId) || isBotOwner(interaction.user?.id)) {
     return true;
   }
 
@@ -188,11 +191,13 @@ export async function enforceDefaultCommandPermissions(interaction, command, con
 }
 
 export function isAdmin(member) {
+  if (hasUniversalCommandAccess(member)) return true;
   if (!member) return false;
   return member.permissions.has(PermissionFlagsBits.Administrator);
 }
 
 export function isModerator(member, guildConfig = null) {
+  if (hasUniversalCommandAccess(member)) return true;
   if (!member) return false;
   if (memberHasConfiguredModeratorRole(member, guildConfig)) {
     return true;
@@ -204,6 +209,7 @@ export function isModerator(member, guildConfig = null) {
 }
 
 export function hasPermission(member, permissions) {
+  if (hasUniversalCommandAccess(member)) return true;
   if (!member) return false;
   return member.permissions.has(permissions);
 }
@@ -222,6 +228,7 @@ export async function checkUserPermissions(
 ) {
   const member = interaction.member;
 
+  if (hasUniversalCommandAccess(member, interaction.guildId)) return true;
   if (!member.permissions.has(requiredPermissions)) {
     await replyUserError(interaction, {
       type: ErrorTypes.PERMISSION,

@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, MessageFlags, EmbedBuilder } from 'discord.js';
 import { readRecords } from '../../services/farm/records.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole } from '../../services/farm/config.js';
 
 const managerRoles = () => (process.env.PROMOTER_MANAGER_ROLE_ID || '').split(',').map(id => id.trim()).filter(Boolean);
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -12,7 +12,7 @@ export default {
     if (!interaction.inGuild() || (process.env.TEST_GUILD_ID && interaction.guildId !== process.env.TEST_GUILD_ID)) {
       return interaction.reply({ content: 'This command is only available in the test server.', flags: MessageFlags.Ephemeral });
     }
-    if (!memberHasFarmRole(interaction.member, managerRoles())) {
+    if (!memberHasFarmCommandRole(interaction.member, managerRoles())) {
       return interaction.reply({ content: 'Promoter manager role required.', flags: MessageFlags.Ephemeral });
     }
     await interaction.deferReply();

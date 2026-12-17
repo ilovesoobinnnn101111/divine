@@ -1,12 +1,12 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } from 'discord.js';
 import { appendRecord, readRecords, withRecordLock } from './records.js';
-import { farmConfig, memberHasFarmRole } from './config.js';
+import { farmConfig, memberHasFarmCommandRole } from './config.js';
 import { createTicket } from '../ticket.js';
 import { ChannelType } from 'discord.js';
 
 const key = (guild, kind) => `${farmConfig.databasePrefix}${guild}:${kind}`;
 const safe = (v, max=1600) => String(v ?? '').replace(/[\x00-\x1F\x7F]/g,' ').replace(/<@/g,'<\\@').slice(0,max);
-export const requestManager = member => memberHasFarmRole(member, (process.env.BOOSTER_MANAGER_ROLE_ID || '').split(',').map(x=>x.trim()).filter(Boolean));
+export const requestManager = member => memberHasFarmCommandRole(member, (process.env.BOOSTER_MANAGER_ROLE_ID || '').split(',').map(x=>x.trim()).filter(Boolean));
 export const requestEmbed = req => new EmbedBuilder().setColor(req.status === 'Pending' ? 0x5865F2 : req.status === 'Declined' ? 0xE74C3C : 0x2ECC71)
   .setTitle('📋 Boost Request · ' + req.status)
   .setDescription(`**Request ID:** \`${req.request_id}\`\n**Customer:** <@${req.customer_id}>\n**Type:** ${safe(req.type,40)}\n**Estimate:** ${req.total === null ? 'Negotiable / custom quote' : '$'+Number(req.total).toFixed(2)}\n\n${safe(req.summary,2500)}`)

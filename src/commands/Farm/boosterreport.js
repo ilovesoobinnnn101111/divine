@@ -2,7 +2,7 @@ import weekly from './boosterweekly.js';
 import monthly from './boostermonthly.js';
 import { SlashCommandBuilder, EmbedBuilder, MessageFlags } from 'discord.js';
 import { readRecords } from '../../services/farm/records.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole } from '../../services/farm/config.js';
 
 const managerRoles = () => (process.env.BOOSTER_MANAGER_ROLE_ID || '').split(',').map(id => id.trim()).filter(Boolean);
 const safe = value => String(value ?? 'Unspecified').replace(/[\x00-\x1F\x7F]/g, ' ').replace(/([*_~`|])/g, '\\$1').slice(0, 65);
@@ -20,7 +20,7 @@ export default {
     if(period==='monthly')return monthly.execute(interaction,guildConfig,client);
     if (!interaction.inGuild() || (process.env.TEST_GUILD_ID && interaction.guildId !== process.env.TEST_GUILD_ID))
       return interaction.reply({ content: 'This command is only available in the test server.', flags: MessageFlags.Ephemeral });
-    if (!memberHasFarmRole(interaction.member, managerRoles()))
+    if (!memberHasFarmCommandRole(interaction.member, managerRoles()))
       return interaction.reply({ content: 'Booster Manager role required.', flags: MessageFlags.Ephemeral });
     if (!client.db?.isAvailable?.())
       return interaction.reply({ content: 'PostgreSQL is unavailable.', flags: MessageFlags.Ephemeral });

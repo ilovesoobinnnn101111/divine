@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, MessageFlags, EmbedBuilder } from 'discord.js';
 import { appendRecord } from '../../services/farm/records.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole } from '../../services/farm/config.js';
 
 const roleIds = () => (process.env.PROMOTER_ROLE_ID || '').split(',').map(x => x.trim()).filter(Boolean);
 const validUrl = value => {
@@ -21,7 +21,7 @@ export default {
     if (!interaction.inGuild() || (process.env.TEST_GUILD_ID && interaction.guildId !== process.env.TEST_GUILD_ID)) {
       return interaction.reply({ content: 'This command is only available in the configured test server.', flags: MessageFlags.Ephemeral });
     }
-    if (!memberHasFarmRole(interaction.member, roleIds())) {
+    if (!memberHasFarmCommandRole(interaction.member, roleIds())) {
       return interaction.reply({ content: 'Promoter role required.', flags: MessageFlags.Ephemeral });
     }
     const channelId = process.env.PROMOTER_LOG_CHANNEL_ID?.trim();

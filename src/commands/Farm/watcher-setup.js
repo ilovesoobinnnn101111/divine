@@ -1,9 +1,10 @@
+import { hasUniversalCommandAccess } from '../../services/farm/config.js';
 import {launcherRows} from '../../services/farm/trainerLauncher.js';
 import { SlashCommandBuilder, MessageFlags, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 export default {
  data:new SlashCommandBuilder().setName('watcher-setup').setDescription('Post or update the trainer report panel').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
  async execute(interaction,guildConfig,client){
- if(!interaction.inGuild()||!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild))return interaction.reply({content:'Manage Server required.',flags:MessageFlags.Ephemeral});
+ if(!interaction.inGuild()||!(hasUniversalCommandAccess(interaction.member,interaction.guildId)||interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)))return interaction.reply({content:'Manage Server required.',flags:MessageFlags.Ephemeral});
  await interaction.deferReply({flags:MessageFlags.Ephemeral});
  const channel=await interaction.guild.channels.fetch('1571956074519601275').catch(()=>null);
  if(!channel?.isSendable?.())return interaction.editReply('Trainer panel channel is unavailable.');
