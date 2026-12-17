@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 process.env.HOST_ROLE_ID='123456789012345678';
-const {farmPicker,handleFarmType,handleOtherDuration}=await import('../src/services/farm/farmSelection.js');
+const {farmPicker,handleFarmType,handleOtherDuration,handleFarmAltCount}=await import('../src/services/farm/farmSelection.js');
 const {farmEmbed,farmDuration,farmStartedEmbed,FARM_PINK,FARM_STARTED_GIF}=await import('../src/services/farm/sessionService.js');
 const {pinkProgress,ensurePinkProgress}=await import('../src/services/farm/pinkProgress.js');
 const owner='123456789012345679',guild='123456789012345680',msg='123456789012345681',now=Date.now();
@@ -17,7 +17,7 @@ function setup(user=owner){
 test('pink picker exposes all five farm choices; host avatar and exact emojis',()=>{
  const e=farmPicker(setup().i,0,now);
  assert.equal(e.embeds[0].data.color,FARM_PINK);
- const buttons=e.components.flatMap(row=>row.toJSON().components);
+ const buttons=e.components.flatMap(row=>row.toJSON().components).filter(component=>component.type===2);
  assert.deepEqual(buttons.map(b=>b.custom_id.split(':').at(-1)),['222','213','336','HYBRID','OTHER']);
  assert.equal(buttons[0].emoji.id,'1582470358739587174');
  assert.equal(buttons[1].emoji.id,'1582470393304846357');
@@ -64,4 +64,35 @@ test('progress uploads real animated GIFs only once and then reuses them',async(
   const emoji={id:String(++uploaded),name,animated:true};list.set(emoji.id,emoji);return emoji;
  }}}};
  const a=await ensurePinkProgress(client),b=await ensurePinkProgress(client);assert.deepEqual(a,b);assert.equal(uploaded,5);
+});
+
+test('alt dropdown offers 0–11, preserves prefill and carries selection into recruitment',async()=>{
+ const {i,client,replies,store}=setup();
+ const menu=farmPicker(i,2,now).components[0].toJSON().components[0];
+ assert.equal(menu.type,3);
+ assert.deepEqual(menu.options.map(o=>o.value),Array.from({length:12},(_,n)=>String(n)));
+ assert.equal(menu.options.filter(o=>o.default).length,1);
+ assert.equal(menu.options[2].default,true);
+ i.values=['4'];
+ await handleFarmAltCount(i,client,[owner,String(now)]);
+ const updated=replies[0];
+ assert.match(updated.embeds[0].data.footer.text,/4 alt account/);
+ const button=updated.components[1].toJSON().components[0];
+ assert.equal(button.custom_id,'farm_picktype:'+owner+':'+now+':4:222');
+ await handleFarmType(i,client,button.custom_id.split(':').slice(1));
+ const farm=[...store.values()][0][0];
+ assert.equal(farm.altAccounts,4);
+ assert.equal(farm.players.length,0);
+});
+test('alt dropdown rejects other users, expired menus, invalid counts and active farm overwrites',async()=>{
+ for(const [user,issued,values] of [[owner,now,['12']],[owner,now,['-1']],[owner,now,['1','2']],[owner,now-901000,['2']],['123456789012345683',now,['2']]]){
+  const {i,client,replies,store}=setup(user);i.values=values;
+  await handleFarmAltCount(i,client,[owner,String(issued)]);
+  assert.match(replies[0].content,/Only the host/);assert.equal(store.size,0);
+ }
+ const {i,client,replies,store}=setup();
+ await handleFarmType(i,client,[...args,'222']);
+ i.values=['4'];await handleFarmAltCount(i,client,[owner,String(now)]);
+ assert.match(replies[1].content,/already have/);
+ assert.equal([...store.values()][0][0].altAccounts,0);
 });
