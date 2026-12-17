@@ -31,15 +31,12 @@ test('only original host can select and duplicate clicks cannot duplicate farms'
  assert.equal(outsider.store.size,0);
  const {i,client,replies,store}=setup();
  await handleFarmType(i,client,[...args,'213']);
- assert.equal(store.size,0);
- const confirmArgs=[...args,'213','0'];
- await handleFarmConfirm(i,client,confirmArgs);
  const farm=[...store.values()][0][0];
  assert.equal(farm.type,'213'); assert.equal(farm.messageId,msg);
  assert.equal(farmDuration(farm),60);
- assert.equal(replies[1].embeds[0].data.image.url,'attachment://farm-banner.png');
- await handleFarmConfirm(i,client,confirmArgs);
- assert.match(replies[2].content,/already have/);
+ assert.equal(replies[0].embeds[0].data.image.url,'attachment://farm-banner.png');
+ await handleFarmType(i,client,[...args,'213']);
+ assert.match(replies[1].content,/already have/);
  assert.equal([...store.values()][0].length,1);
 });
 test('Other opens a modal and honors validated custom duration',async()=>{
@@ -48,8 +45,6 @@ test('Other opens a modal and honors validated custom duration',async()=>{
  assert.match(replies[0].data.custom_id,/farm_otherduration/);
  i.fields={getTextInputValue:()=> '45'};
  await handleOtherDuration(i,client,args);
- assert.equal(store.size,0);
- await handleFarmConfirm(i,client,[...args,'OTHER','45']);
  assert.equal(farmDuration([...store.values()][0][0]),45);
  assert.equal(farmDuration('222'),30);assert.equal(farmDuration('HYBRID'),60);assert.equal(farmDuration('336'),60);
 });
@@ -71,33 +66,47 @@ test('progress uploads real animated GIFs only once and then reuses them',async(
  const a=await ensurePinkProgress(client),b=await ensurePinkProgress(client);assert.deepEqual(a,b);assert.equal(uploaded,5);
 });
 
-test('type selection precedes alt button; modal count is carried to recruitment',async()=>{
- const {i,client,replies,store}=setup();
- const picker=farmPicker(i,2,now);
- assert.ok(picker.components.flatMap(row=>row.toJSON().components).every(c=>c.type===2&&c.custom_id.startsWith('farm_picktype:')));
- await handleFarmType(i,client,[owner,String(now),'2','222']);
- assert.equal(store.size,0);
- const [edit,start]=replies[0].components[0].toJSON().components;
- assert.equal(edit.label,'Add Alt Accounts');assert.equal(start.label,'Start Farm');
- assert.match(replies[0].embeds[0].data.description,/Alt accounts:\*\* 2/);
- await handleFarmAltEdit(i,client,edit.custom_id.split(':').slice(1));
- const modal=replies[1].toJSON();assert.match(modal.custom_id,/farm_altmodal:/);
+const liveButtons=(await import('../src/interactions/buttons/farmButtons.js')).default;
+const liveModals=(await import('../src/interactions/modals/farmRemoveAlts.js')).default;
+const click=(name,i,c)=>liveButtons.find(b=>b.name===name).execute(i,c);
+const submit=(name,i,c)=>liveModals.find(m=>m.name===name).execute(i,c,[msg]);
+function liveSetup(){
+ const ctx=setup();const {i,client,replies}=ctx;
+ let announced=0;const channel={guildId:guild,messages:{fetch:async()=>({attachments:new Map(),edit:async p=>replies.push(p)})},send:async()=>({id:String(++announced)})};
+ client.channels={fetch:async()=>channel};
+ i.deferReply=async()=>{};return {...ctx,announced:()=>announced};
+}
+test('type selection posts live panel with Add Alt Accounts alongside original buttons',async()=>{
+ const {i,client,replies,store}=liveSetup();
+ await handleFarmType(i,client,[...args,'222']);
+ assert.equal([...store.values()][0][0].altAccounts,0);
+ const buttons=replies[0].components[0].toJSON().components;
+ assert.deepEqual(buttons.map(b=>b.custom_id),['farm_join','farm_leave','farm_addalts','farm_removealts','farm_end']);
+ await click('farm_addalts',i,client);
+ assert.equal(replies[1].data.custom_id,'farm_addaltsmodal:'+msg);
  i.fields={getTextInputValue:()=> '4'};
- await handleFarmAltModal(i,client,modal.custom_id.split(':').slice(1));
- const updated=replies[2].components[0].toJSON().components[1];
- assert.equal(updated.custom_id,'farm_confirm:'+owner+':'+now+':4:222:0');
- assert.equal(store.size,0);
- await handleFarmConfirm(i,client,updated.custom_id.split(':').slice(1));
- const farm=[...store.values()][0][0];assert.equal(farm.altAccounts,4);assert.equal(farm.players.length,0);
+ await submit('farm_addaltsmodal',i,client);
+ const farm=[...store.values()][0][0];
+ assert.equal(farm.altAccounts,4);assert.equal(farm.fullStartedAt,null);
+ assert.match(replies.at(-1),/Added 4/);
+ assert.match(replies.at(-2).embeds[0].data.fields.find(f=>f.name.includes('Capacity')).value,/5\/12/);
+ i.fields={getTextInputValue:()=> '2'};await submit('farm_removealtsmodal',i,client);
+ assert.equal([...store.values()][0][0].altAccounts,2);
 });
-test('invalid, expired or foreign alt edit and confirmation cannot create or alter farms',async()=>{
- for(const [user,issued,value] of [[owner,now,'12'],[owner,now,'-1'],[owner,now-901000,'2'],['123456789012345683',now,'2']]){
-  const {i,client,replies,store}=setup(user);i.fields={getTextInputValue:()=>value};
-  await handleFarmAltModal(i,client,[owner,String(issued),'0','222','0']);
-  assert.match(replies[0].content,/Only the host|whole number/);assert.equal(store.size,0);
- }
- const {i,client,replies,store}=setup();
- await handleFarmConfirm(i,client,[...args,'222','0']);
- i.fields={getTextInputValue:()=> '4'};await handleFarmAltModal(i,client,[...args,'222','0']);
- assert.match(replies[1].content,/already have/);assert.equal([...store.values()][0][0].altAccounts,0);
+test('only host can add, filling capacity starts once, and stale/overflow edits fail',async()=>{
+ const {i,client,replies,store,announced}=liveSetup();
+ await handleFarmType(i,client,[...args,'222']);
+ const outsider={...i,user:{id:'123456789012345683'}};
+ await click('farm_addalts',outsider,client);
+ assert.match(replies.at(-1).content,/Only the host/);
+ outsider.fields={getTextInputValue:()=> '3'};await submit('farm_addaltsmodal',outsider,client);
+ assert.match(replies.at(-1),/Only the active farm host/);
+ i.fields={getTextInputValue:()=> '6'}; await Promise.all([submit('farm_addaltsmodal',i,client),submit('farm_addaltsmodal',i,client)]);
+ assert.equal([...store.values()][0][0].altAccounts,6);
+ assert.match(replies.at(-1),/Only 5 open/);
+ i.fields={getTextInputValue:()=> '5'};await submit('farm_addaltsmodal',i,client);
+ assert.ok([...store.values()][0][0].fullStartedAt);assert.equal(announced(),1);
+ await submit('farm_addaltsmodal',i,client);assert.match(replies.at(-1),/full/);assert.equal(announced(),1);
+ await liveModals.find(m=>m.name==='farm_addaltsmodal').execute(i,client,['wrong']);
+ assert.match(replies.at(-1).content,/live farm panel/);
 });

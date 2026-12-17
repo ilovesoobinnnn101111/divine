@@ -47,6 +47,20 @@ export async function saveActiveFarm(client,guildId,session){
  await client.db.set(key(guildId),rows);
  });
 }
+// Atomically update an existing session; never recreate a farm that has ended.
+export async function mutateActiveFarm(client,guildId,messageId,mutator){
+ if(!client.db?.isAvailable?.())throw Error('Database unavailable');
+ return withRecordLock(client,guildId,'activeStorage',async()=>{
+  const rows=await getActiveFarms(client,guildId);
+  const index=rows.findIndex(row=>row.messageId===messageId);
+  if(index<0)return {error:'This farm is no longer active.'};
+  const session=rows[index];
+  const error=mutator(session);
+  if(error)return {error};
+  await client.db.set(key(guildId),rows);
+  return {session};
+ });
+}
 const listingChannel=process.env.ACTIVE_FARMS_CHANNEL_ID || '1571956075366711401';
 export const earlyReasons = Object.freeze({DC:'DC',GRIEF:'Griefing',TROLL:'Trolling',OTHER:'Other reason'});
 export async function syncFarmListing(client,guildId,session){
@@ -70,6 +84,7 @@ export function farmButtons(session) {
   return [new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('farm_join').setLabel('Join').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId('farm_leave').setLabel('Leave').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('farm_addalts').setLabel('Add Alt Accounts').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('farm_removealts').setLabel('Remove alts').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('farm_end').setLabel('End farm').setStyle(ButtonStyle.Danger),
   )];

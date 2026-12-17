@@ -97,11 +97,11 @@ export async function handleFarmType(i,client,[owner,issued,alts,type]){
   modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('minutes').setLabel('Duration in minutes (1–180)').setStyle(TextInputStyle.Short).setMaxLength(3).setRequired(true)));
   return i.showModal(modal);
  }
- return showConfirmation(i,client,owner,issued,alts,type,'0');
+ return choose(i,client,owner,issued,alts,type);
 }
 export async function handleOtherDuration(i,client,[owner,issued,alts]){
  if(!valid(i,owner,issued,alts))return deny(i,'This farm menu has expired or belongs to another host.');
  const raw=i.fields.getTextInputValue('minutes').trim(),duration=Number(raw);
  if(!/^\d{1,3}$/.test(raw)||!Number.isInteger(duration)||duration<1||duration>180)return deny(i,'Enter a whole number from 1 to 180 minutes.');
- return showConfirmation(i,client,owner,issued,alts,'OTHER',String(duration));
+ return choose(i,client,owner,issued,alts,'OTHER',duration);
 }
