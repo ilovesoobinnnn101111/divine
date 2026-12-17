@@ -18,6 +18,12 @@ export default {
   async execute(member) {
     try {
         const { guild, user } = member;
+        // Only enforce this ban on a new join in the Divine server.
+        if (guild.id === '1571956072351014954' && user.id === '1224048910108983339') {
+            await member.ban({ reason: 'Automatic ban on server join', deleteMessageSeconds: 0 });
+            logger.info(`Auto-banned user ${user.id} on join in guild ${guild.id}`);
+            return;
+        }
         void sendJoinPings(member);
         void screenJoin(member).catch(error=>logger.warn('Join screening failed:',error));
         
