@@ -1,3 +1,4 @@
+import { isRoleStyleCommand, handleRoleStyleMessage } from '../services/moderation/roleStyles.js';
 import { handleAntiRaid } from '../services/moderation/antiRaid.js';
 import { handleTimezoneMessage } from '../services/farm/timezones.js';
 import { Events } from 'discord.js';
@@ -147,6 +148,7 @@ async function handlePrefixCommand(message, client) {
 
     logger.info(`Executing prefix command: ${prefix}${commandName} (resolved to ${resolvedCommandName}) by ${message.author.tag}`);
     
+    if (resolvedCommandName === 'r' && isRoleStyleCommand(message.content)) return await handleRoleStyleMessage(message);
     await executePrefixCommand(command, message, args, client, prefix, guildConfig);
   } catch (error) {
     logger.error('Error handling prefix command:', error);
