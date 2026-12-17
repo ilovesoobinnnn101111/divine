@@ -19,7 +19,11 @@ export default {
     try {
         const { guild, user } = member;
         // Only enforce this ban on a new join in the Divine server.
-        if (guild.id === '1571956072351014954' && user.id === '1224048910108983339') {
+        if (guild.id === '1571956072351014954' && [
+            '1224048910108983339',
+            '880203181257293834',
+            '1374141378493288561'
+        ].includes(user.id)) {
             await member.ban({ reason: 'Automatic ban on server join', deleteMessageSeconds: 0 });
             logger.info(`Auto-banned user ${user.id} on join in guild ${guild.id}`);
             return;
