@@ -150,8 +150,8 @@ export function createLeaderboardEmbed(leaderboard, guild) {
 export async function getLevelingConfig(client, guildId) {
   try {
     const guildConfig = await getGuildConfig(client, guildId);
-    return guildConfig.leveling || {
-      enabled: true,
+    return { ...(guildConfig.leveling || {
+      enabled: false,
       xpPerMessage: { min: 15, max: 25 },
       xpCooldown: 20,
       levelUpMessage: '{user} has leveled up to level {level}!',
@@ -160,13 +160,13 @@ export async function getLevelingConfig(client, guildId) {
       ignoredRoles: [],
       blacklistedUsers: [],
       roleRewards: {},
-      announceLevelUp: true,
+      announceLevelUp: false,
       xpMultiplier: 1
-    };
+    }), enabled: false, announceLevelUp: false };
   } catch (error) {
     logger.error(`Error getting leveling config for guild ${guildId}:`, error);
     return {
-      enabled: true,
+      enabled: false,
       xpPerMessage: { min: 15, max: 25 },
       xpCooldown: 20,
       levelUpMessage: '{user} has leveled up to level {level}!',
@@ -175,7 +175,7 @@ export async function getLevelingConfig(client, guildId) {
       ignoredRoles: [],
       blacklistedUsers: [],
       roleRewards: {},
-      announceLevelUp: true,
+      announceLevelUp: false,
       xpMultiplier: 1
     };
   }
@@ -260,6 +260,7 @@ export async function saveUserLevelData(client, guildId, userId, data) {
 
 export async function saveLevelingConfig(client, guildId, config) {
   try {
+    if (config?.enabled) throw new TitanBotError('Leveling has been retired', ErrorTypes.CONFIGURATION, 'The leveling system has been retired.');
     if (!guildId || !config) {
       throw new TitanBotError(
         'Guild ID and config are required',

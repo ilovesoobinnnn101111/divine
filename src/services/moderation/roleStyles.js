@@ -8,7 +8,7 @@ const names=Object.freeze({
  yellow:0xFFFF00,purple:0x800080,orange:0xFFA500,gold:0xFFD700,silver:0xC0C0C0,
  gray:0x808080,grey:0x808080,cyan:0x00FFFF,magenta:0xFF00FF,lime:0x00FF00,
  lavender:0xE6E6FA,lilac:0xC8A2C8,peach:0xFFE5B4,cream:0xFFFDD0,beige:0xF5F5DC,
- mint:0x98FF98,teal:0x008080,navy:0x000080,maroon:0x800000,brown:0xA52A2A,
+ mint:0x98FF98,teal:0x008080,navy:0x000080,maroon:0x800000,brown:0x795548,darkbrown:0x4E342E,lightbrown:0xB08968,chocolate:0x7B3F00,
  lightblue:0xADD8E6,babypink:0xF4C2C2,babyblue:0x89CFF0,default:0
 });
 const discordNames=Object.fromEntries(Object.entries(Colors).map(([name,value])=>[name.toLowerCase(),value]));
@@ -48,6 +48,7 @@ export function parseRoleStyleCommand(content){
 }
 const normalizedName=value=>String(value).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 export function findRoleMatches(roles,name,{partial=true}={}){
+ name=unquote(String(name??'').trim());
  const id=name.match(/^<@&(\d{17,20})>$/)?.[1]||(/^\d{17,20}$/.test(name)?name:null);
  if(id)return [roles.get(id)].filter(Boolean);
  const all=[...roles.values()];

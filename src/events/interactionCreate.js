@@ -64,6 +64,7 @@ export default {
         InteractionHelper.patchInteractionResponses(interaction);
         ResponseCoordinator.attach(interaction);
 
+        if (/^level_cfg(?:_|$)/.test(interaction.customId || '')) return interaction.reply({content: 'Divine’s leveling system has been retired.', flags: MessageFlags.Ephemeral});
         if (interaction.customId?.startsWith('customfarm:')) return await handleCustomSetup(interaction,client);
         if (interaction.customId?.startsWith('alt_review:')) return await handleAltReview(interaction,client);
         if (interaction.customId?.startsWith('trainer_launch:')) return await handleTrainerLauncher(interaction,client);

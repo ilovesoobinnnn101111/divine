@@ -9,6 +9,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const MAX_COMMANDS = 100;
 const COMMAND_COUNT_WARN_THRESHOLD = 90;
+// Retire the legacy cash daily and all chat-XP commands. Keep /coins daily.
+const retiredLevelCommandNames = new Set(['level', 'rank', 'leaderboard']);
+
 
 function getSubcommandInfo(commandData) {
     const subcommands = [];
@@ -80,6 +83,11 @@ export async function loadCommands(client) {
             command.filePath = normalizedPath;
             
             const primaryCommandName = command.data.name;
+            if (category.toLowerCase() === 'leveling') {
+                retiredLevelCommandNames.add(primaryCommandName);
+                continue;
+            }
+            if (primaryCommandName === 'daily') continue;
             
             if (!uniqueCommandNames.has(primaryCommandName)) {
                 uniqueCommandNames.add(primaryCommandName);
@@ -239,7 +247,7 @@ function prepareCommandsForRegistration(commands) {
 
 async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
     const testGuildId = process.env.TEST_GUILD_ID?.trim();
-    const retiredCommandNames = new Set(['arcade','vouch','boostvouchs','pay','altcheck','altlogs','altstats','altsettings','altwhitelist','boosterweekly','boostermonthly','rankboostcalculator','lordboostcalculator','watcher-setup','watcher-panel','watcher-report']);
+    const retiredCommandNames = new Set(['daily', ...retiredLevelCommandNames, 'arcade','vouch','boostvouchs','pay','altcheck','altlogs','altstats','altsettings','altwhitelist','boosterweekly','boostermonthly','rankboostcalculator','lordboostcalculator','watcher-setup','watcher-panel','watcher-report']);
     if (!['alt','boostcalculator','watcher','boosterreport'].every(name=>commands.some(c=>c.name===name))) throw new Error('Consolidated command missing; registration aborted');
     commands = commands.filter(c=>!retiredCommandNames.has(c.name));
     const farmCommands = commands.filter(command => client.commands.get(command.name)?.registrationScope === 'guild' || command.name === 'boosterhelp' || command.name === 'promoterhelp' || command.name === 'boosterearnings' || command.name === 'boosterpayment' || command.name === 'cancelboostrequest' ||
