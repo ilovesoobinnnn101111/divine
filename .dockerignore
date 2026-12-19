@@ -14,3 +14,17 @@ logs
 .DS_Store
 coverage
 .agent-tools
+
+# Never copy local YouTube credentials, videos, or Python environments into the bot image.
+client_secret*.json
+**/client_secret*.json
+youtube_token*.json
+**/youtube_token*.json
+token.pickle
+**/token.pickle
+token.json
+**/token.json
+*.mp4
+*.MP4
+.venv
+**/__pycache__

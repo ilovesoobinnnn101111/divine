@@ -144,3 +144,13 @@ dist
 # Database backup artifacts
 backups/
 *.dump
+
+# Standalone YouTube uploader: never commit OAuth credentials or local videos.
+client_secret*.json
+youtube_token*.json
+token.pickle
+token.json
+/*.mp4
+/*.MP4
+__pycache__/
+.venv/
