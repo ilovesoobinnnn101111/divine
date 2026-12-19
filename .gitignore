@@ -154,3 +154,6 @@ token.json
 /*.MP4
 __pycache__/
 .venv/
+
+# Divine YouTube bot authorization (never commit).
+youtube_bot_token*.json

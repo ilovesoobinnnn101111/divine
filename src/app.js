@@ -4,6 +4,7 @@ import { REST } from '@discordjs/rest';
 import express from 'express';
 import cron from 'node-cron';
 import { runWeeklyHostAward } from './services/farm/weeklyAward.js';
+import { checkYouTubeQueue } from './services/youtube/scheduler.js';
 
 import config from './config/application.js';
 import { initializeDatabase } from './utils/database.js';
@@ -253,6 +254,7 @@ class TitanBot extends Client {
     cron.schedule('* * * * *', runSafeTask('giveaway_check', () => checkGiveaways(this)));
     cron.schedule('*/15 * * * *', runSafeTask('counter_update', () => this.updateAllCounters()));
     cron.schedule('*/5 * * * *', runSafeTask('weekly_host_award', () => runWeeklyHostAward(this)));
+    cron.schedule('*/5 * * * *', runSafeTask('youtube_queue_check', () => checkYouTubeQueue(this)));
   }
 
   async updateAllCounters() {

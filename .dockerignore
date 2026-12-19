@@ -28,3 +28,7 @@ token.json
 *.MP4
 .venv
 **/__pycache__
+
+# Bot OAuth credentials must be supplied as private Railway variables.
+youtube_bot_token*.json
+**/youtube_bot_token*.json
