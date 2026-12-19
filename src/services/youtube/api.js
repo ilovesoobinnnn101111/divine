@@ -109,7 +109,7 @@ export async function downloadAttachment(attachment, fetcher = fetch) {
   let url;
   try { url = new URL(attachment.url); } catch {}
   if (!url || url.protocol !== 'https:' || !['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname) ||
-      url.username || url.password || url.port || !url.pathname.startsWith('/attachments/')) {
+      url.username || url.password || url.port || !/^\/(?:attachments|ephemeral-attachments)\/\d+\/\d+\/[^/]+$/.test(url.pathname)) {
     throw new YouTubeError('Only Discord video attachments are accepted. Use the video attachment field, not a link.');
   }
   const response = await request(fetcher, url, {}, 90000);

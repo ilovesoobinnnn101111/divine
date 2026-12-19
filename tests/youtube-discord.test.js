@@ -124,3 +124,17 @@ test('queue accepts valid MP4 content despite Discord filename or size metadata 
  await assert.rejects(()=>downloadAttachment({url,size:original.length},async()=>new Response(Buffer.alloc(original.length))),/not a supported MP4/);
  await assert.rejects(()=>downloadAttachment({url:'https://cdn.discordapp.com:1234/attachments/1/2/clip'},async()=>new Response(original)),/Only Discord/);
 });
+
+test('slash command ephemeral attachments use the trusted Discord CDN path, including signed URLs',async()=>{
+ const url='https://cdn.discordapp.com/ephemeral-attachments/123456789/987654321/clip.mp4?ex=fixture&is=fixture&hm=fixture';
+ const result=await downloadAttachment({name:'clip.mp4',size:original.length,url,ephemeral:true},async actual=>{
+   assert.equal(String(actual),url);
+   return new Response(original);
+ });
+ assert.deepEqual(result.bytes,original);
+ const media='https://media.discordapp.net/ephemeral-attachments/123456789/987654321/video.mp4';
+ assert.deepEqual((await downloadAttachment({size:original.length,url:media},async()=>new Response(original))).bytes,original);
+ for(const bad of ['https://cdn.discordapp.com.evil.example/ephemeral-attachments/1/2/clip.mp4','https://cdn.discordapp.com/ephemeral-attachments/1/2','https://cdn.discordapp.com/other-path/1/2/video.mp4']){
+   await assert.rejects(()=>downloadAttachment({url:bad,size:original.length},async()=>{throw Error('must not fetch')}),/Only Discord/);
+ }
+});
