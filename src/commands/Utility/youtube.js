@@ -44,8 +44,8 @@ async function submit(interaction,pool,kind) {
       publishAt,madeForKids:o.getBoolean('made_for_kids',true),synthetic:o.getBoolean('altered_media')||false};
     metadata(fields);
     if(kind==='queue' && !(await settings(pool,guildId)).enabled) throw new YouTubeError('Daily queue is off. Use /youtube autoshorts enabled:True first.');
-    const auth=await authenticate();
     const {bytes,hash}=await downloadAttachment(o.getAttachment('video',true));
+    const auth=await authenticate();
     record=await reserve(pool,{guildId,channelId:auth.channel.id,hash,title:fields.title,user:interaction.user.id,
       publishAt,privacy,daily:kind==='queue'});
     const scheduled=record.scheduled_at?new Date(record.scheduled_at).toISOString():null;

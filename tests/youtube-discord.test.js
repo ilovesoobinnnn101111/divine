@@ -110,3 +110,17 @@ test('database reservation assigns next daily slot with transaction',async()=>{
   const result=await reserve(pool,{guildId:'g',channelId:channel,hash:'h',daily:true});
   assert.equal(result.id,1);assert.ok(queries.includes('COMMIT'));assert.ok(queries.some(sql=>sql.includes('pg_advisory_xact_lock')));
 });
+
+test('queue accepts valid MP4 content despite Discord filename or size metadata differences',async()=>{
+ const url='https://cdn.discordapp.com/attachments/1/2/clip';
+ for(const attachment of [{filename:'clip.mp4',size:String(original.length),url},{name:'video',size:original.length,url},{url}]){
+   const result=await downloadAttachment(attachment,async()=>new Response(original));
+   assert.deepEqual(result.bytes,original);
+ }
+ const leading=Buffer.concat([Buffer.from([0,0,0,8]),Buffer.from('free'),original]);
+ assert.deepEqual((await downloadAttachment({name:'clip',size:leading.length,url},async()=>new Response(leading))).bytes,leading);
+ await assert.rejects(()=>downloadAttachment({url,size:MAX_BYTES+1},async()=>{throw Error('should not download')}),/25 MiB/);
+ await assert.rejects(()=>downloadAttachment({url,size:original.length+1},async()=>new Response(original)),/incomplete video/);
+ await assert.rejects(()=>downloadAttachment({url,size:original.length},async()=>new Response(Buffer.alloc(original.length))),/not a supported MP4/);
+ await assert.rejects(()=>downloadAttachment({url:'https://cdn.discordapp.com:1234/attachments/1/2/clip'},async()=>new Response(original)),/Only Discord/);
+});

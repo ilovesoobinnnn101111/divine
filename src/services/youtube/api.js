@@ -70,16 +70,47 @@ export function metadata({title, description = '', privacy = 'private', publishA
   if (publishAt) status.publishAt = scheduleTime(publishAt.replace(/\.000Z$/, 'Z'));
   return {snippet: {title, description, categoryId: '20'}, status};
 }
-export async function downloadAttachment(attachment, fetcher = fetch) {
-  if (!attachment || !/\.mp4$/i.test(attachment.name || '') ||
-      !Number.isInteger(attachment.size) || attachment.size < 8 || attachment.size > MAX_BYTES) {
-    throw new YouTubeError('Attach an MP4 video no larger than 25 MiB.');
+const mib = size => (size / (1024 * 1024)).toFixed(2) + ' MiB';
+function attachmentSize(value) {
+  if (value == null) return null;
+  if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value);
+  if (!Number.isSafeInteger(value) || value < 0) throw new YouTubeError('Discord returned an invalid attachment size. Reattach the original video.');
+  return value;
+}
+// A genuine ISO Base Media file can have harmless padding atoms before ftyp.
+// Inspect bounded top-level box headers, never search arbitrary bytes for "ftyp".
+function hasMp4Signature(bytes) {
+  const limit = Math.min(bytes.length, 65536);
+  let offset = 0;
+  while (offset + 8 <= limit) {
+    let size = bytes.readUInt32BE(offset);
+    const type = bytes.toString('ascii', offset + 4, offset + 8);
+    let header = 8;
+    if (size === 1) {
+      if (offset + 16 > limit) return false;
+      const length = bytes.readBigUInt64BE(offset + 8);
+      if (length > BigInt(bytes.length - offset)) return false;
+      size = Number(length); header = 16;
+    }
+    if (size < header || size > bytes.length - offset) return false;
+    if (type === 'ftyp') return size >= header + 4;
+    if (!['free','skip','wide'].includes(type)) return false;
+    offset += size;
   }
+  return false;
+}
+export async function downloadAttachment(attachment, fetcher = fetch) {
+  if (!attachment) throw new YouTubeError('Select a video in the required video attachment field.');
+  const declared = attachmentSize(attachment.size);
+  if (declared !== null && declared > MAX_BYTES) {
+    throw new YouTubeError('This video is ' + mib(declared) + '; the upload limit is 25 MiB. Compress the video or choose a smaller clip.');
+  }
+  if (declared !== null && declared < 8) throw new YouTubeError('Discord reported an empty or incomplete video. Reattach the original MP4.');
   let url;
   try { url = new URL(attachment.url); } catch {}
   if (!url || url.protocol !== 'https:' || !['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname) ||
-      url.username || url.password || !url.pathname.startsWith('/attachments/')) {
-    throw new YouTubeError('Only Discord video attachments are accepted.');
+      url.username || url.password || url.port || !url.pathname.startsWith('/attachments/')) {
+    throw new YouTubeError('Only Discord video attachments are accepted. Use the video attachment field, not a link.');
   }
   const response = await request(fetcher, url, {}, 90000);
   if (!response.ok || !response.body) throw new YouTubeError('Discord could not provide the video. Reattach it and retry.');
@@ -91,18 +122,20 @@ export async function downloadAttachment(attachment, fetcher = fetch) {
       const {done, value} = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BYTES || size > attachment.size) throw new YouTubeError('Video exceeds its declared size or the upload limit.');
+      if (size > MAX_BYTES) throw new YouTubeError('The downloaded video exceeds the 25 MiB upload limit.');
+      if (declared !== null && size > declared) throw new YouTubeError('Discord returned more bytes than expected. Reattach the original video.');
       parts.push(Buffer.from(value));
     }
   } catch (error) {
     await reader.cancel().catch(() => {});
     if (error instanceof YouTubeError) throw error;
-    throw new YouTubeError('Discord download was interrupted.');
+    throw new YouTubeError('Discord download was interrupted. Reattach the original video.');
   }
   const bytes = Buffer.concat(parts, size);
-  if (size !== attachment.size || bytes.subarray(4, 8).toString('ascii') !== 'ftyp') {
-    throw new YouTubeError('The downloaded attachment is not a complete supported MP4.');
-  }
+  if (declared !== null && size !== declared) throw new YouTubeError('Discord returned an incomplete video (' + mib(size) + ' of ' + mib(declared) + '). Reattach it and retry.');
+  // Discord/mobile clients can rename files or omit filenames. Validate the
+  // downloaded media signature rather than rejecting valid clips by extension.
+  if (!hasMp4Signature(bytes)) throw new YouTubeError('The downloaded attachment is not a supported MP4 video. Export the clip as MP4 and reattach it.');
   return { bytes, hash: createHash('sha256').update(bytes).digest('hex') };
 }
 export async function uploadVideo(auth, bytes, body) {
