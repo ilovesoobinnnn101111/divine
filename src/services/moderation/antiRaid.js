@@ -44,6 +44,11 @@ export function isExemptMessage(message,cfg){
  const channels=[...(cfg.exemptChannels||[]),...ids(process.env.ANTI_RAID_EXEMPT_CHANNEL_IDS),cfg.logChannelId].filter(Boolean);
  return channels.includes(message.channelId)||channels.includes(message.channel?.parentId);
 }
+export const BLOCKED_WORDS=Object.freeze(['nuke','raid','rape','r4pe','r2pe','rpe','r@pe']);
+const blockedWordPattern=new RegExp('(?:^|[^\\p{L}\\p{N}\\p{M}])('+BLOCKED_WORDS.join('|')+')(?=$|[^\\p{L}\\p{N}\\p{M}])','iu');
+export function findBlockedWord(content){
+ return String(content||'').match(blockedWordPattern)?.[1].toLowerCase()||null;
+}
 export function classifySpam(entries,now){
  const recent=entries.filter(e=>now-e.at<=WINDOW),last=recent.at(-1);
  if(!last)return null;
@@ -113,35 +118,45 @@ export async function handleAntiRaid(message,client,{now=Date.now(),auditChannel
  const guild=message.guild,userId=message.author.id,bucketKey=guild.id+':'+userId;
  const bucket=buckets.get(bucketKey)||{entries:[],busy:false,last:now,blockedUntil:0};
  buckets.set(bucketKey,bucket);bucket.last=now;
- if(bucket.busy||now<bucket.blockedUntil){await deleteMessage(message);return true;}
+ if(bucket.busy||now<bucket.blockedUntil){
+  if(bucket.busyDeletes||now<bucket.blockedUntil)await deleteMessage(message);
+  return true;
+ }
  const entry={message,at:now,channelId:message.channelId,text:String(message.content||'').trim().replace(/\s+/g,' ').toLowerCase(),mentions:(message.mentions?.users?.size||0)+(message.mentions?.roles?.size||0),everyone:message.mentions?.everyone===true};
  bucket.entries=bucket.entries.filter(e=>now-e.at<=WINDOW);
  if(bucket.entries.some(e=>e.message.id===message.id))return false;
  bucket.entries.push(entry);
  const spam=classifySpam(bucket.entries,now);
- if(!spam)return false;
- bucket.busy=true;bucket.entries=[];
+ const blockedWord=findBlockedWord(message.content);
+ if(!spam&&!blockedWord)return false;
+ // Keep keyword-only incidents separate from confirmed spam so they cannot
+ // trigger a channel lockdown or delete other members' messages.
+ const violation=spam||{reason:'Blocked word: '+blockedWord,minutes:10,entries:[entry]};
+ bucket.busy=true;bucket.busyDeletes=Boolean(spam);
+ if(spam)bucket.entries=[];
  try{
   let count=1;try{count=await strike(client,guild.id,userId,now);}catch(error){console.warn('[antiRaid] escalation unavailable',error.message);}
-  const duration=timeoutMinutes(spam.minutes,count);
+  const duration=timeoutMinutes(violation.minutes,count);
   let deleted=0;
-  for(const e of spam.entries)if(await deleteMessage(e.message))deleted++;
+  if(spam)for(const e of spam.entries)if(await deleteMessage(e.message))deleted++;
   let timedOut=false;
   if(message.member.moderatable&&has(guild.members.me,PermissionFlagsBits.ModerateMembers)){
    try{
     // Never shorten an existing timeout.
     if((message.member.communicationDisabledUntilTimestamp||0)<now+duration*MIN)
-     await message.member.timeout(duration*MIN,'Divine anti-raid: '+spam.reason);
+     await message.member.timeout(duration*MIN,'Divine anti-raid: '+violation.reason);
     timedOut=true;
    }catch(error){console.warn('[antiRaid] timeout failed',error.message);}
   }
-  bucket.blockedUntil=now+15000;
-  const raidKey=guild.id+':'+message.channelId;
-  const hits=(raidHits.get(raidKey)||[]).filter(h=>now-h.at<=RAID_WINDOW&&h.userId!==userId);
-  hits.push({userId,at:now});raidHits.set(raidKey,hits);
   let lockdown=false;
-  if(hits.length>=3){try{lockdown=await lockRaidChannel(client,guild,message.channel);}catch(error){console.warn('[antiRaid] lockdown error',error.message);}}
-  await audit(client,guild,cfg,{userId,channelId:message.channelId,reason:spam.reason,deleted,detected:spam.entries.length,timeout:timedOut?duration+' minutes':'Not applied (check permissions/hierarchy)',strike:count,lockdown,messageIds:spam.entries.map(e=>e.message.id).join(', ')},auditChannelId);
+  if(spam){
+   bucket.blockedUntil=now+15000;
+   const raidKey=guild.id+':'+message.channelId;
+   const hits=(raidHits.get(raidKey)||[]).filter(h=>now-h.at<=RAID_WINDOW&&h.userId!==userId);
+   hits.push({userId,at:now});raidHits.set(raidKey,hits);
+   if(hits.length>=3){try{lockdown=await lockRaidChannel(client,guild,message.channel);}catch(error){console.warn('[antiRaid] lockdown error',error.message);}}
+  }
+  await audit(client,guild,cfg,{userId,channelId:message.channelId,reason:violation.reason,deleted,detected:violation.entries.length,timeout:timedOut?duration+' minutes':'Not applied (check permissions/hierarchy)',strike:count,lockdown,messageIds:violation.entries.map(e=>e.message.id).join(', ')},auditChannelId);
   return true;
- }finally{bucket.busy=false;}
+ }finally{bucket.busy=false;bucket.busyDeletes=false;}
 }

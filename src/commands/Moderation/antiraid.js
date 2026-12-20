@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, PermissionFlagsBits, ChannelType, MessageFlags } from 'discord.js';
 import { hasUniversalCommandAccess } from '../../services/farm/config.js';
-import { ANTI_RAID_GUILD,getAntiRaidConfig,updateAntiRaidConfig,getRaidLocks,unlockRaidChannel,privateLogChannel } from '../../services/moderation/antiRaid.js';
+import { ANTI_RAID_GUILD,BLOCKED_WORDS,getAntiRaidConfig,updateAntiRaidConfig,getRaidLocks,unlockRaidChannel,privateLogChannel } from '../../services/moderation/antiRaid.js';
 const chan=o=>o.setName('channel').setDescription('Channel').addChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setRequired(true);
 export default {
  registrationScope:'guild',
@@ -22,7 +22,7 @@ export default {
    const action=i.options.getSubcommand();
    if(action==='status'){
     const cfg=await getAntiRaidConfig(c,i.guildId),locks=await getRaidLocks(c,i.guildId);
-    return i.editReply({content:['**Divine Anti-Raid: '+(cfg.enabled?'Enabled':'Disabled')+'**','5 messages / 3 seconds · 3 identical / 5 seconds · 5 mentions · 5 messages across channels / 5 seconds','Raid lockdown: 3 distinct offenders in the same channel / 15 seconds','Log: '+(cfg.logChannelId?'<#'+cfg.logChannelId+'>':'private audit channel if configured; Railway logs otherwise'),'Locked: '+(Object.keys(locks).map(id=>'<#'+id+'>').join(', ')||'None'),'Exempt channels: '+(cfg.exemptChannels.map(id=>'<#'+id+'>').join(', ')||'None'),'Exempt roles: '+(cfg.exemptRoles.map(id=>'<@&'+id+'>').join(', ')||'None')].join('\n').slice(0,1900),allowedMentions:{parse:[]}});
+    return i.editReply({content:['**Divine Anti-Raid: '+(cfg.enabled?'Enabled':'Disabled')+'**','5 messages / 3 seconds · 3 identical / 5 seconds · 5 mentions · 5 messages across channels / 5 seconds','Blocked words (10-minute initial timeout): '+BLOCKED_WORDS.join(', '),'Raid lockdown: 3 distinct spam offenders in the same channel / 15 seconds','Log: '+(cfg.logChannelId?'<#'+cfg.logChannelId+'>':'private audit channel if configured; Railway logs otherwise'),'Locked: '+(Object.keys(locks).map(id=>'<#'+id+'>').join(', ')||'None'),'Exempt channels: '+(cfg.exemptChannels.map(id=>'<#'+id+'>').join(', ')||'None'),'Exempt roles: '+(cfg.exemptRoles.map(id=>'<@&'+id+'>').join(', ')||'None')].join('\n').slice(0,1900),allowedMentions:{parse:[]}});
    }
    if(action==='unlock'){
     const channel=i.options.getChannel('channel',true);
