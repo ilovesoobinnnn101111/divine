@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
 import { successEmbed } from '../../utils/embeds.js';
+import { getModerationReason, resolveModerationTarget } from '../../services/moderation/moderationInput.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { ModerationService } from '../../services/moderation/moderationService.js';
 import { TitanBotError, ErrorTypes } from '../../utils/errorHandler.js';
@@ -21,9 +22,9 @@ export default {
     category: "moderation",
 
     async execute(interaction, config, client) {
-        const targetUser = interaction.options.getUser("target");
-        const member = interaction.options.getMember("target");
-        const reason = interaction.options.getString("reason") || "No reason provided";
+        if (!(await InteractionHelper.safeDefer(interaction))) return;
+        const { user: targetUser, member } = await resolveModerationTarget(interaction, client);
+        const reason = getModerationReason(interaction, 'No reason provided');
 
         if (!targetUser) {
             throw new TitanBotError(

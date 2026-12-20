@@ -86,8 +86,8 @@ export function getPrefixRestriction(command, args, resolveSubcommandAlias) {
     return { blocked: true, reason: 'This command is only available as a slash command.' };
   }
 
-  // Play takes a free-text song query, never a management subcommand.
-  if (commandName === 'play') return { blocked: false };
+  // These commands take free-text or user arguments, never management subcommands.
+  if (['play', 'ban', 'warn', 'kick', 'timeout'].includes(commandName)) return { blocked: false };
 
   const [firstArg, secondArg] = args.map((arg) => arg?.toLowerCase?.() || null);
   const resolvedFirstArg = firstArg ? resolveSubcommandAlias(firstArg) : null;

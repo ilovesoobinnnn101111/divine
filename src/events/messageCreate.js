@@ -1,6 +1,7 @@
 import { isRoleStyleCommand, handleRoleStyleMessage } from '../services/moderation/roleStyles.js';
 import { handleAntiRaid } from '../services/moderation/antiRaid.js';
 import { parseMusicShortcut } from '../services/music/musicInput.js';
+import { parseModerationShortcut } from '../services/moderation/moderationInput.js';
 import { handleTimezoneMessage } from '../services/farm/timezones.js';
 import { Events } from 'discord.js';
 import { logger } from '../utils/logger.js';
@@ -49,7 +50,7 @@ async function handlePrefixCommand(message, client) {
   try {
     const guildConfig = await getGuildConfig(client, message.guild.id);
     const prefix = guildConfig?.prefix || getCommandPrefix();
-    const parsed = parseMusicShortcut(message.content, prefix) || parsePrefixCommand(message.content, /^\.r(?:\s|$)/i.test(message.content) ? '.' : prefix);
+    const parsed = parseModerationShortcut(message.content, prefix) || parseMusicShortcut(message.content, prefix) || parsePrefixCommand(message.content, /^\.r(?:\s|$)/i.test(message.content) ? '.' : prefix);
     
     if (!parsed) {
       return; 

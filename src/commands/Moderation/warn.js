@@ -5,6 +5,7 @@ import { logger } from '../../utils/logger.js';
 import { WarningService } from '../../services/moderation/warningService.js';
 import { ModerationService } from '../../services/moderation/moderationService.js';
 import { TitanBotError, ErrorTypes } from '../../utils/errorHandler.js';
+import { getModerationReason, resolveModerationTarget } from '../../services/moderation/moderationInput.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 export default {
     data: new SlashCommandBuilder()
@@ -36,9 +37,8 @@ export default {
             return;
         }
 
-        const target = interaction.options.getUser("target");
-        const member = interaction.options.getMember("target");
-        const reason = interaction.options.getString("reason");
+        const { user: target, member } = await resolveModerationTarget(interaction, client);
+        const reason = getModerationReason(interaction);
         const moderator = interaction.user;
         const guildId = interaction.guildId;
 

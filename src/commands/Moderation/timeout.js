@@ -2,6 +2,7 @@ import { SlashCommandBuilder, PermissionFlagsBits } from 'discord.js';
 import { successEmbed } from '../../utils/embeds.js';
 import { logger } from '../../utils/logger.js';
 import { TitanBotError, ErrorTypes } from '../../utils/errorHandler.js';
+import { getModerationReason, resolveModerationTarget, parseTimeoutMinutes } from '../../services/moderation/moderationInput.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { ModerationService } from '../../services/moderation/moderationService.js';
 
@@ -50,10 +51,11 @@ export default {
             return;
         }
 
-        const targetUser = interaction.options.getUser("target");
-        const member = interaction.options.getMember("target");
-        const durationMinutes = interaction.options.getInteger("duration");
-        const reason = interaction.options.getString("reason") || "No reason provided";
+        const { user: targetUser, member } = await resolveModerationTarget(interaction, client);
+        const durationMinutes = interaction._isPrefixCommand
+            ? parseTimeoutMinutes(interaction.options.getString('duration'))
+            : interaction.options.getInteger('duration');
+        const reason = getModerationReason(interaction, 'No reason provided');
 
         if (!targetUser) {
             throw new TitanBotError(

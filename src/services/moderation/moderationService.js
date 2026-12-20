@@ -4,6 +4,8 @@ import { PermissionFlagsBits } from 'discord.js';
 import { logger } from '../../utils/logger.js';
 import { TitanBotError, ErrorTypes } from '../../utils/errorHandler.js';
 import { logModerationAction } from '../../utils/moderation.js';
+import { fetchModerationMember } from './moderationInput.js';
+import { BAN_DELETE_DAYS, sendBanNotice } from './banNotice.js';
 
 function getTargetLabel(target) {
   return target.user?.tag ?? target.displayName ?? 'this user';
@@ -137,7 +139,8 @@ export class ModerationService {
     user,
     moderator,
     reason = 'No reason provided',
-    deleteDays = 0
+    deleteDays = BAN_DELETE_DAYS,
+    logAction = logModerationAction
   }) {
     try {
       if (!guild || !user || !moderator) {
@@ -148,15 +151,23 @@ export class ModerationService {
         );
       }
 
-      let targetMember = null;
-      try {
-        targetMember = await guild.members.fetch(user.id).catch(() => null);
-      } catch (err) {
-        logger.debug('Target not in guild, proceeding with ban');
+      if (!Number.isInteger(deleteDays) || deleteDays < 0 || deleteDays > BAN_DELETE_DAYS) {
+        throw new TitanBotError('Invalid message cleanup period', ErrorTypes.VALIDATION, 'Message cleanup must be between 0 and 7 days.');
       }
+      if (!guild.members?.me?.permissions?.has(PermissionFlagsBits.BanMembers)) {
+        throw new TitanBotError('Missing ban permission', ErrorTypes.PERMISSION, 'Divine needs the Ban Members permission.');
+      }
+      if (user.id === guild.ownerId || user.id === moderator.id || user.id === guild.members.me.id) {
+        throw new TitanBotError('Protected target', ErrorTypes.PERMISSION, 'You cannot ban the server owner, yourself or Divine.');
+      }
+
+      const targetMember = await fetchModerationMember(guild, user.id);
 
       if (targetMember) {
         this.assertModerationHierarchy(moderator, targetMember, 'ban');
+        if (targetMember.bannable === false) {
+          throw new TitanBotError('Target cannot be banned', ErrorTypes.PERMISSION, 'Divine cannot ban this member. Check its permissions and role hierarchy.');
+        }
       } else {
 
         const isOwner = guild.ownerId === moderator.id;
@@ -174,9 +185,20 @@ export class ModerationService {
         }
       }
 
-      await guild.members.ban(user.id, { reason });
+      const dmDelivered = await sendBanNotice(targetMember?.user || user, guild.name, reason, deleteDays);
+      try {
+        await guild.members.ban(user.id, { reason, deleteMessageSeconds: deleteDays * 86400 });
+      } catch (error) {
+        if (dmDelivered) {
+          await (targetMember?.user || user).send({
+            content: 'Correction: the previously issued ban could not be completed. You have not been banned by that action.',
+            allowedMentions: { parse: [] },
+          }).catch(() => {});
+        }
+        throw error;
+      }
 
-      const caseId = await logModerationAction({
+      const caseId = await logAction({
         client: guild.client,
         guild,
         event: {
@@ -188,7 +210,8 @@ export class ModerationService {
             userId: user.id,
             moderatorId: moderator.id,
             permanent: true,
-            deleteDays
+            deleteDays,
+            dmDelivered
           }
         }
       });
@@ -198,7 +221,9 @@ export class ModerationService {
       return {
         caseId,
         user: user.tag,
-        reason
+        reason,
+        deleteDays,
+        dmDelivered
       };
     } catch (error) {
       logger.error('Error banning user:', error);
