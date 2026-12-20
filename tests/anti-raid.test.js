@@ -79,7 +79,7 @@ test('blocked words match case-insensitively and with punctuation without matchi
   assert.equal(findBlockedWord(text),null,text);
  }
 });
-test('one blocked word triggers an immediate timeout, private audit, but no deletion or lockdown',async()=>{
+test('one blocked word triggers message deletion, immediate timeout and private audit without lockdown',async()=>{
  const {client,msg,deleted,timeouts,logs,edits}=setup();
  await updateAntiRaidConfig(client,guildId,cfg=>({...cfg,exemptChannels:[],logChannelId:'private'}));
  for(let i=0;i<BLOCKED_WORDS.length;i++){
@@ -88,7 +88,8 @@ test('one blocked word triggers an immediate timeout, private audit, but no dele
  assert.equal(timeouts.length,7);
  assert.ok(timeouts.every(t=>t.m===600000&&t.reason.includes('Blocked word:')));
  assert.equal(logs.length,7);
- assert.equal(deleted.length,0);
+ assert.ok(logs.every(log=>log.content.includes('deleted: 1')));
+ assert.equal(deleted.length,7);
  assert.deepEqual(edits,[]);
 });
 test('keyword filter preserves exemptions, guild scope, hierarchy and existing longer timeouts',async()=>{
@@ -105,7 +106,7 @@ test('keyword filter preserves exemptions, guild scope, hierarchy and existing l
  await handleAntiRaid(msg('kw-hierarchy','raid',{member:{moderatable:false}}),client,{now:now+1100000});
  await handleAntiRaid(msg('kw-already','raid',{member:{communicationDisabledUntilTimestamp:now+11000000}}),client,{now:now+1100000});
  assert.equal(timeouts.length,0);
- assert.equal(deleted.length,0);
+ assert.equal(deleted.length,2);
  await updateAntiRaidConfig(client,guildId,cfg=>({...cfg,enabled:false}));
  assert.equal(await handleAntiRaid(msg('kw-disabled','raid'),client,{now:now+1100001}),false);
  assert.equal(timeouts.length,0);
@@ -115,10 +116,23 @@ test('keyword strikes escalate, concurrent messages do not cause duplicate timeo
  await updateAntiRaidConfig(client,guildId,cfg=>({...cfg,enabled:true,exemptChannels:[],exemptRoles:[],logChannelId:null}));
  await Promise.all([handleAntiRaid(msg('kw-concurrent','NUKE'),client,{now:now+1200000}),handleAntiRaid(msg('kw-concurrent','raid'),client,{now:now+1200001})]);
  assert.equal(timeouts.length,1);
- assert.equal(deleted.length,0);
+ assert.equal(deleted.length,2);
  await handleAntiRaid(msg('kw-concurrent','r@pe'),client,{now:now+1900000});
  assert.deepEqual(timeouts.map(t=>t.m),[600000,1200000]);
  await handleAntiRaid(msg('kw-spam','raid',{mentions:6}),client,{now:now+1900001});
  assert.equal(timeouts.at(-1).m,1800000);
- assert.equal(deleted.length,1);
+ assert.equal(deleted.length,4);
+});
+
+test('concurrent ordinary messages remain intact, and a failed deletion does not prevent a timeout',async()=>{
+ const {client,msg,timeouts,deleted}=setup();
+ await updateAntiRaidConfig(client,guildId,cfg=>({...cfg,enabled:true,exemptChannels:[],exemptRoles:[],logChannelId:null}));
+ const bad=msg('kw-delete-race','raid'),ordinary=msg('kw-delete-race','hello');
+ await Promise.all([handleAntiRaid(bad,client,{now:now+2200000}),handleAntiRaid(ordinary,client,{now:now+2200001})]);
+ assert.deepEqual(deleted,[bad.id]);
+ assert.equal(timeouts.length,1);
+ const denied={...msg('kw-no-delete','nuke'),delete:async()=>{throw Error('Missing permissions');}};
+ await handleAntiRaid(denied,client,{now:now+2200002});
+ assert.equal(timeouts.length,2);
+ assert.deepEqual(deleted,[bad.id]);
 });

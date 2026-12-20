@@ -118,8 +118,9 @@ export async function handleAntiRaid(message,client,{now=Date.now(),auditChannel
  const guild=message.guild,userId=message.author.id,bucketKey=guild.id+':'+userId;
  const bucket=buckets.get(bucketKey)||{entries:[],busy:false,last:now,blockedUntil:0};
  buckets.set(bucketKey,bucket);bucket.last=now;
+ const blockedWord=findBlockedWord(message.content);
  if(bucket.busy||now<bucket.blockedUntil){
-  if(bucket.busyDeletes||now<bucket.blockedUntil)await deleteMessage(message);
+  if(blockedWord||bucket.busyDeletes||now<bucket.blockedUntil)await deleteMessage(message);
   return true;
  }
  const entry={message,at:now,channelId:message.channelId,text:String(message.content||'').trim().replace(/\s+/g,' ').toLowerCase(),mentions:(message.mentions?.users?.size||0)+(message.mentions?.roles?.size||0),everyone:message.mentions?.everyone===true};
@@ -127,7 +128,6 @@ export async function handleAntiRaid(message,client,{now=Date.now(),auditChannel
  if(bucket.entries.some(e=>e.message.id===message.id))return false;
  bucket.entries.push(entry);
  const spam=classifySpam(bucket.entries,now);
- const blockedWord=findBlockedWord(message.content);
  if(!spam&&!blockedWord)return false;
  // Keep keyword-only incidents separate from confirmed spam so they cannot
  // trigger a channel lockdown or delete other members' messages.
@@ -138,7 +138,7 @@ export async function handleAntiRaid(message,client,{now=Date.now(),auditChannel
   let count=1;try{count=await strike(client,guild.id,userId,now);}catch(error){console.warn('[antiRaid] escalation unavailable',error.message);}
   const duration=timeoutMinutes(violation.minutes,count);
   let deleted=0;
-  if(spam)for(const e of spam.entries)if(await deleteMessage(e.message))deleted++;
+  for(const e of violation.entries)if(await deleteMessage(e.message))deleted++;
   let timedOut=false;
   if(message.member.moderatable&&has(guild.members.me,PermissionFlagsBits.ModerateMembers)){
    try{
