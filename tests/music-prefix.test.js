@@ -6,6 +6,7 @@ import { resolveSubcommandAlias } from '../src/config/commands/commandAliases.js
 import { createMockInteraction, supportsPrefixExecution, resolvePrefixAccessKey } from '../src/utils/messageAdapter.js';
 import play from '../src/commands/Music/play.js';
 import music from '../src/commands/Music/music.js';
+import { buildNowPlayingEmbed, buildQueueEmbed, buildPlayerButtonRows, musicSuccessEmbed, MUSIC_EMOJIS } from '../src/services/music/musicEmbeds.js';
 
 test('music shortcuts preserve full titles and work independently of the configured prefix', () => {
     assert.deepEqual(parseMusicShortcut('.p no one noticed', '!'), {commandName:'play',args:['no one noticed'],prefix:'.'});
@@ -104,6 +105,7 @@ test('song query joins the caller voice channel, plays, queues a link, shuffles,
     await f.run('.skip');
     assert.ok(f.events.includes('skip'));
     assert.ok(f.replies.length>=6);
+    assert.ok(f.replies.every(reply => reply.embeds.every(embed => embed.toJSON().color === 0xFFFFFF)));
 });
 
 test('voice permissions, offline nodes and cross-channel access are checked', async () => {
@@ -119,4 +121,25 @@ test('voice permissions, offline nodes and cross-channel access are checked', as
     const other={member:{voice:{channel:{id:'other'}},permissions:{has:()=>true}}};
     await assert.rejects(f.run('.p another song',other),e=>e.userMessage.includes('same voice channel'));
     await assert.rejects(f.run('.volume 100',other),e=>e.userMessage.includes('same voice channel'));
+});
+
+
+test('music embeds use pure white and preserve the supplied custom emojis, track info and controls', () => {
+    const track={info:{title:'No One Noticed',author:'The Marías',length:180000,artworkUrl:'https://example.com/album.jpg',requester:{username:'Listener'}}};
+    const player={position:0,queue:[track],paused:false};
+    const state={volume:75,loop:'none',shuffle:false};
+    const embed=buildNowPlayingEmbed(track,player,state).toJSON();
+    assert.equal(embed.color,0xFFFFFF);
+    assert.equal(embed.title,'Now Playing');
+    assert.ok(embed.description.includes('No One Noticed'));
+    assert.ok(embed.description.includes('The Marías'));
+    assert.equal(embed.thumbnail.url,track.info.artworkUrl);
+    const text=[embed.description,...embed.fields.map(field=>field.value)].join(' ');
+    for (const emoji of Object.values(MUSIC_EMOJIS)) assert.ok(text.includes(emoji),emoji);
+    assert.equal(embed.fields.find(field=>field.name==='Progress').value,'0:00 / 3:00');
+    assert.equal(buildNowPlayingEmbed(track,{...player,paused:true},state).toJSON().title,'Music Paused');
+    assert.equal(buildQueueEmbed([track],track).toJSON().color,0xFFFFFF);
+    assert.ok(buildQueueEmbed([track],track).toJSON().description.includes(MUSIC_EMOJIS.whiteHeart));
+    assert.equal(musicSuccessEmbed('Skipped','Track skipped.').toJSON().color,0xFFFFFF);
+    assert.equal(buildPlayerButtonRows(player,state).flatMap(row=>row.toJSON().components).length,9);
 });

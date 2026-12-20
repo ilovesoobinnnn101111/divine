@@ -3,6 +3,21 @@ import { createEmbed } from '../../utils/embeds.js';
 import { getPaginationRow } from '../../utils/components.js';
 
 const QUEUE_PAGE_SIZE = 10;
+export const MUSIC_EMBED_COLOR = '#FFFFFF';
+export const MUSIC_EMOJIS = Object.freeze({
+    whiteHeart: '<:gwhiteheart:1575080015794536510>',
+    stars: '<:astars:1583522871026782240>',
+    animatedHeart: '<a:ax_heart:1583522750771761172>',
+    whiteCat: '<:qw_pwhitekat:1575470985405010022>',
+});
+
+export function musicSuccessEmbed(title, description) {
+    return createEmbed({
+        title,
+        description: `${MUSIC_EMOJIS.animatedHeart} ${description}`,
+        color: MUSIC_EMBED_COLOR,
+    });
+}
 
 export const MUSIC_BUTTON_IDS = {
     PAUSE: 'music_pause',
@@ -55,16 +70,15 @@ export function buildNowPlayingEmbed(track, player, guildData) {
         ? (requester.username || requester.tag || 'Unknown')
         : 'Unknown';
 
-    const position = formatDuration(player?.position || 0);
+    const position = player?.position > 0 ? formatDuration(player.position) : '0:00';
     const duration = formatDuration(track?.info?.length || 0);
 
     return createEmbed({
-        title: 'Now Playing',
-        description: track?.info?.title || 'Unknown track',
-        color: 'primary',
+        title: player?.paused ? 'Music Paused' : 'Now Playing',
+        description: `${MUSIC_EMOJIS.stars} **${track?.info?.title || 'Unknown track'}** ${MUSIC_EMOJIS.animatedHeart}\n${MUSIC_EMOJIS.whiteHeart} ${track?.info?.author || 'Unknown artist'}`,
+        color: MUSIC_EMBED_COLOR,
         fields: [
-            { name: 'Artist', value: track?.info?.author || 'Unknown', inline: true },
-            { name: 'Requester', value: requesterLabel, inline: true },
+            { name: 'Requested by', value: `${MUSIC_EMOJIS.whiteCat} ${requesterLabel}`, inline: true },
             { name: 'Progress', value: `${position} / ${duration}`, inline: true },
             { name: 'Volume', value: `${guildData?.volume ?? 75}%`, inline: true },
             { name: 'Loop', value: getLoopLabel(guildData?.loop), inline: true },
@@ -84,16 +98,17 @@ export function buildQueueEmbed(queue, currentTrack, page = 0) {
 
     let description = '';
     if (currentTrack) {
-        description += `**Now Playing**\n${currentTrack.info?.title || 'Unknown'} — ${currentTrack.info?.author || 'Unknown'}\n\n`;
+        description += `${MUSIC_EMOJIS.animatedHeart} **Now Playing**\n${currentTrack.info?.title || 'Unknown'} — ${currentTrack.info?.author || 'Unknown'}\n\n`;
     }
 
     if (slice.length === 0) {
-        description += 'The queue is empty.';
+        description += `${MUSIC_EMOJIS.whiteCat} The queue is empty.`;
     } else {
+        description += `${MUSIC_EMOJIS.stars} **Up Next**\n`;
         description += slice
             .map((track, index) => {
                 const num = start + index + 1;
-                return `${num}. ${track.info?.title || 'Unknown'} — ${track.info?.author || 'Unknown'}`;
+                return `${MUSIC_EMOJIS.whiteHeart} ${num}. **${track.info?.title || 'Unknown'}** — ${track.info?.author || 'Unknown'}`;
             })
             .join('\n');
     }
@@ -101,7 +116,7 @@ export function buildQueueEmbed(queue, currentTrack, page = 0) {
     return createEmbed({
         title: 'Music Queue',
         description: description.substring(0, 4096),
-        color: 'info',
+        color: MUSIC_EMBED_COLOR,
         footer: `Page ${safePage + 1} of ${totalPages} • ${totalTracks} queued`,
     });
 }
