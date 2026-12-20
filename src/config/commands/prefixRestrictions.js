@@ -25,7 +25,6 @@ export const GLOBAL_BLOCKED_SUBCOMMAND_GROUPS = new Set([
 /** Per-command subcommands that stay slash-only (beyond the global block list). */
 export const COMMAND_BLOCKED_SUBCOMMANDS = {
   music: new Set([
-    'shuffle',
     'loop',
     'seek',
     'remove',
@@ -86,6 +85,9 @@ export function getPrefixRestriction(command, args, resolveSubcommandAlias) {
   if (SLASH_ONLY_COMMANDS.has(commandName)) {
     return { blocked: true, reason: 'This command is only available as a slash command.' };
   }
+
+  // Play takes a free-text song query, never a management subcommand.
+  if (commandName === 'play') return { blocked: false };
 
   const [firstArg, secondArg] = args.map((arg) => arg?.toLowerCase?.() || null);
   const resolvedFirstArg = firstArg ? resolveSubcommandAlias(firstArg) : null;

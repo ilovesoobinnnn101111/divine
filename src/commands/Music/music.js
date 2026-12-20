@@ -17,6 +17,8 @@ import {
     replyMusicSuccess,
 } from '../../services/music/musicActions.js';
 import { deferMusicCommand } from '../../services/music/prefixSupport.js';
+import { parseVolumeLevel } from '../../services/music/musicInput.js';
+import { TitanBotError, ErrorTypes } from '../../utils/errorHandler.js';
 
 export default {
     category: 'Music',
@@ -105,7 +107,7 @@ export default {
         ),
 
     async execute(interaction, config, client) {
-        await deferMusicCommand(interaction);
+        if (!(await deferMusicCommand(interaction))) return;
         const subcommand = interaction.options.getSubcommand();
 
         switch (subcommand) {
@@ -140,7 +142,12 @@ export default {
                 break;
             }
             case 'volume': {
-                const embed = await setVolume(client, interaction, interaction.options.getInteger('level'));
+                let level = interaction.options.getInteger('level');
+                if (interaction._isPrefixCommand) {
+                    try { level = parseVolumeLevel(interaction.options.getString('level')); }
+                    catch (error) { throw new TitanBotError('Invalid volume', ErrorTypes.USER_INPUT, error.message); }
+                }
+                const embed = await setVolume(client, interaction, level);
                 await replyMusicSuccess(interaction, embed);
                 break;
             }

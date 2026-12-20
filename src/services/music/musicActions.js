@@ -14,7 +14,7 @@ import {
 } from './musicEmbeds.js';
 import { refreshPlayerMessage } from './playerHandler.js';
 
-const YOUTUBE_URL_PATTERN = /(?:youtube\.com|youtu\.be)/i;
+import { normalizeMusicQuery } from './musicInput.js';
 const PLAYER_CONNECT_TIMEOUT_MS = 12_000;
 
 function getConnectedLavalinkNodes(client) {
@@ -133,7 +133,10 @@ export async function ensurePlayer(client, interaction) {
     const guildData = getGuildMusicData(guildId);
     let player = getPlayer(client, guildId);
 
-    if (!player) {
+    if (player) {
+        assertCanControl(interaction.member, player);
+    } else {
+        assertBotVoicePermissions(interaction.member.voice.channel);
         player = client.riffy.createConnection({
             guildId,
             voiceChannel: interaction.member.voice.channel.id,
@@ -196,13 +199,8 @@ export async function joinVoiceChannel(client, interaction) {
 }
 
 export async function playQuery(client, interaction, query) {
-    if (YOUTUBE_URL_PATTERN.test(query)) {
-        throw new TitanBotError(
-            'YouTube URL blocked',
-            ErrorTypes.USER_INPUT,
-            'YouTube links are not supported. Try a song name instead.',
-        );
-    }
+    try { query = normalizeMusicQuery(query); }
+    catch (error) { throw new TitanBotError('Invalid music query', ErrorTypes.USER_INPUT, error.message); }
 
     const { player, guildData } = await ensurePlayer(client, interaction);
 
@@ -278,7 +276,13 @@ export async function playQuery(client, interaction, query) {
         };
     }
 
-    throw new TitanBotError('No results', ErrorTypes.USER_INPUT, `No results found. (loadType: ${loadType})`);
+    throw new TitanBotError(
+        'No results',
+        ErrorTypes.USER_INPUT,
+        query.startsWith('https://')
+            ? 'Could not load that music link. The source may be unavailable on the connected Lavalink server; try searching by song name.'
+            : 'No results found for that song. Try the title and artist, or a supported music link.',
+    );
 }
 
 export async function skipTrack(client, interaction) {
@@ -418,6 +422,9 @@ export async function setVolume(client, interaction, volume) {
     }
     assertCanControl(interaction.member, player);
 
+    if (!Number.isInteger(volume)) {
+        throw new TitanBotError('Invalid volume', ErrorTypes.USER_INPUT, 'Volume must be a whole number from 0 to 100.');
+    }
     const guildData = getGuildMusicData(interaction.guild.id);
     guildData.volume = Math.max(0, Math.min(100, volume));
     player.setVolume(guildData.volume);

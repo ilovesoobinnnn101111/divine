@@ -1,5 +1,6 @@
 import { isRoleStyleCommand, handleRoleStyleMessage } from '../services/moderation/roleStyles.js';
 import { handleAntiRaid } from '../services/moderation/antiRaid.js';
+import { parseMusicShortcut } from '../services/music/musicInput.js';
 import { handleTimezoneMessage } from '../services/farm/timezones.js';
 import { Events } from 'discord.js';
 import { logger } from '../utils/logger.js';
@@ -48,7 +49,7 @@ async function handlePrefixCommand(message, client) {
   try {
     const guildConfig = await getGuildConfig(client, message.guild.id);
     const prefix = guildConfig?.prefix || getCommandPrefix();
-    const parsed = parsePrefixCommand(message.content, /^\.r(?:\s|$)/i.test(message.content) ? '.' : prefix);
+    const parsed = parseMusicShortcut(message.content, prefix) || parsePrefixCommand(message.content, /^\.r(?:\s|$)/i.test(message.content) ? '.' : prefix);
     
     if (!parsed) {
       return; 
@@ -142,7 +143,7 @@ async function handlePrefixCommand(message, client) {
     logger.info(`Executing prefix command: ${prefix}${commandName} (resolved to ${resolvedCommandName}) by ${message.author.tag}`);
     
     if (resolvedCommandName === 'r' && isRoleStyleCommand(message.content)) return await handleRoleStyleMessage(message);
-    await executePrefixCommand(command, message, args, client, prefix, guildConfig);
+    await executePrefixCommand(command, message, args, client, parsed.prefix || prefix, guildConfig);
   } catch (error) {
     logger.error('Error handling prefix command:', error);
   }
