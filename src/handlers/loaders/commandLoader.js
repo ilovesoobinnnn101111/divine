@@ -11,6 +11,8 @@ const MAX_COMMANDS = 100;
 const COMMAND_COUNT_WARN_THRESHOLD = 90;
 // Retire the legacy cash daily and all chat-XP commands. Keep /coins daily.
 const retiredLevelCommandNames = new Set(['level', 'rank', 'leaderboard']);
+// Booster commands are owned by Kuromi. Retain old code/data, but do not load or register them here.
+export const isKuromiBoosterCommand = name => /^(?:boost|lordboost|rankboost|cancelboost|myboost|order|myorders|serverearnings)/.test(String(name));
 
 
 function getSubcommandInfo(commandData) {
@@ -70,6 +72,7 @@ export async function loadCommands(client) {
             const commandName = path.basename(filePath, '.js');
             const commandDir = path.dirname(filePath);
             const category = path.basename(commandDir);
+            if (isKuromiBoosterCommand(commandName)) continue;
             
             const commandModule = await import(`file://${filePath}`);
             const command = commandModule.default || commandModule;
@@ -83,6 +86,7 @@ export async function loadCommands(client) {
             command.filePath = normalizedPath;
             
             const primaryCommandName = command.data.name;
+            if (isKuromiBoosterCommand(primaryCommandName)) continue;
             if (category.toLowerCase() === 'leveling') {
                 retiredLevelCommandNames.add(primaryCommandName);
                 continue;
@@ -141,6 +145,7 @@ function collectCommandPayloads(client) {
         }
 
         const commandName = command.data.name;
+        if (isKuromiBoosterCommand(commandName)) continue;
         logger.debug(`Processing command for registration: ${commandName}`);
 
         if (registeredNames.has(commandName)) {
@@ -248,8 +253,9 @@ function prepareCommandsForRegistration(commands) {
 async function registerGlobalCommands(client, clientId, commands, totalSubcommands) {
     const testGuildId = process.env.TEST_GUILD_ID?.trim();
     const retiredCommandNames = new Set(['daily', ...retiredLevelCommandNames, 'arcade','vouch','boostvouchs','pay','altcheck','altlogs','altstats','altsettings','altwhitelist','boosterweekly','boostermonthly','rankboostcalculator','lordboostcalculator','watcher-setup','watcher-panel','watcher-report']);
-    if (!['alt','boostcalculator','watcher','boosterreport'].every(name=>commands.some(c=>c.name===name))) throw new Error('Consolidated command missing; registration aborted');
-    commands = commands.filter(c=>!retiredCommandNames.has(c.name));
+    if (!['alt','watcher'].every(name=>commands.some(c=>c.name===name))) throw new Error('Consolidated command missing; registration aborted');
+    const retired = name => retiredCommandNames.has(name) || isKuromiBoosterCommand(name);
+    commands = commands.filter(c=>!retired(c.name));
     const farmCommands = commands.filter(command => client.commands.get(command.name)?.registrationScope === 'guild' || command.name === 'boosterhelp' || command.name === 'promoterhelp' || command.name === 'boosterearnings' || command.name === 'boosterpayment' || command.name === 'cancelboostrequest' ||
   command.name === 'myboostrequests' ||
   command.name === 'rankboostcalculator' ||
@@ -325,8 +331,8 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
         if (farmCommands.length > MAX_COMMANDS) throw new Error('Test guild command limit exceeded; registration aborted');
         logger.info(`Registering ${farmCommands.length} farm commands in test guild ${testGuildId}`);
         const registered = await client.rest.put(`/applications/${clientId}/guilds/${testGuildId}/commands`, { body: farmCommands });
-        console.log('[command capacity] test guild slash commands='+registered.filter(c=>(c.type||1)===1).length+'/'+MAX_COMMANDS+' retired remaining='+registered.filter(c=>retiredCommandNames.has(c.name)).length);
-        for(const name of ['alt','boosterreport','boostcalculator','watcher']) console.log('[command registration] guild='+testGuildId+' application='+clientId+' '+name+' loaded='+client.commands.has(name)+' requested='+farmCommands.some(c=>c.name===name)+' registered='+registered.some(c=>c.name===name));
+        console.log('[command capacity] test guild slash commands='+registered.filter(c=>(c.type||1)===1).length+'/'+MAX_COMMANDS+' retired remaining='+registered.filter(c=>retired(c.name)).length);
+        for(const name of ['alt','watcher']) console.log('[command registration] guild='+testGuildId+' application='+clientId+' '+name+' loaded='+client.commands.has(name)+' requested='+farmCommands.some(c=>c.name===name)+' registered='+registered.some(c=>c.name===name));
         logger.info(`Successfully registered ${farmCommands.length} farm test guild commands`);
         return;
     }
@@ -347,13 +353,13 @@ async function registerGlobalCommands(client, clientId, commands, totalSubcomman
     if (globalCommands.length > MAX_COMMANDS || farmCommands.length > MAX_COMMANDS) throw new Error('Command limit exceeded; registration aborted without truncation');
     const guildRoute = `/applications/${clientId}/guilds/${guildId}/commands`;
     const existing = await client.rest.get(guildRoute);
-    const preserved = existing.filter(c => c.type !== 1 || (!farmNames.has(c.name) && !retiredCommandNames.has(c.name))).map(({id,application_id,guild_id,version,...c})=>c);
+    const preserved = existing.filter(c => c.type !== 1 || (!farmNames.has(c.name) && !retired(c.name))).map(({id,application_id,guild_id,version,...c})=>c);
     const combined = [...preserved,...farmCommands];
     if (combined.filter(c => (c.type || 1) === 1).length > MAX_COMMANDS) throw new Error('Guild command limit exceeded; existing commands preserved');
     logger.info(`Command capacity: global ${globalCommands.length}/${MAX_COMMANDS}; production guild ${combined.filter(c => (c.type || 1) === 1).length}/${MAX_COMMANDS}`);
     const registeredGuild = await client.rest.put(guildRoute,{body:combined});
-    console.log('[command capacity] production guild slash commands='+registeredGuild.filter(c=>(c.type||1)===1).length+'/'+MAX_COMMANDS+' retired remaining='+registeredGuild.filter(c=>retiredCommandNames.has(c.name)).length);
-    for(const name of ['alt','boosterreport','boostcalculator','watcher']) console.log('[command registration] '+name+' registered='+registeredGuild.some(c=>c.name===name));
+    console.log('[command capacity] production guild slash commands='+registeredGuild.filter(c=>(c.type||1)===1).length+'/'+MAX_COMMANDS+' retired remaining='+registeredGuild.filter(c=>retired(c.name)).length);
+    for(const name of ['alt','watcher']) console.log('[command registration] '+name+' registered='+registeredGuild.some(c=>c.name===name));
     logger.info(`Registered ${farmCommands.length} farm commands in production guild ${guildId}`);
     commands = globalCommands;
     logger.info(`Preparing to register ${commands.length} commands globally`);
