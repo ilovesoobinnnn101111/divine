@@ -39,9 +39,21 @@ export class InteractionHelper {
         const originalReply = interaction.reply?.bind(interaction);
         const originalEditReply = interaction.editReply?.bind(interaction);
         const originalFollowUp = interaction.followUp?.bind(interaction);
+        const originalDeferReply = interaction.deferReply?.bind(interaction);
 
         if (!originalReply || !originalEditReply || !originalFollowUp) {
             return;
+        }
+
+        // The central interaction handler may already have acknowledged the command.
+        // Make command-level deferReply calls idempotent instead of throwing 40060.
+        if (originalDeferReply) {
+            interaction.deferReply = async (options) => {
+                if (interaction.deferred || interaction.replied) {
+                    return interaction;
+                }
+                return await originalDeferReply(options);
+            };
         }
 
         interaction.reply = async (options) => {

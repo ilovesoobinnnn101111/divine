@@ -94,6 +94,15 @@ export default {
               );
             }
 
+            // Acknowledge commands before any database-backed policy/config checks.
+            // /apply submit must remain un-deferred because it opens a Discord modal.
+            const opensApplicationModal = interaction.commandName === 'apply'
+              && interaction.options.getSubcommand(false) === 'submit';
+            if (!opensApplicationModal) {
+              const acknowledged = await InteractionHelper.safeDefer(interaction);
+              if (!acknowledged) return;
+            }
+
             if (isMaintenanceMode() && !isBotOwner(interaction.user.id)) {
               throw createError(
                 'Bot is in maintenance mode',
