@@ -1,8 +1,8 @@
 import { SlashCommandBuilder, MessageFlags, EmbedBuilder } from 'discord.js';
 import { appendRecord } from '../../services/farm/records.js';
-import { memberHasFarmCommandRole } from '../../services/farm/config.js';
+import { memberHasFarmCommandRole, farmConfig } from '../../services/farm/config.js';
 
-const roleIds = () => (process.env.PROMOTER_ROLE_ID || '').split(',').map(x => x.trim()).filter(Boolean);
+const roleIds = () => farmConfig.roles.promoter;
 const validUrl = value => {
   try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol); } catch { return false; }
 };
