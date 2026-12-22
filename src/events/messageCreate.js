@@ -26,6 +26,29 @@ export default {
   async execute(message, client) {
     try {
       if (message.author.bot || !message.guild) return;
+
+      // Restrict mentions of the protected host role to authorized hosts in the two farm channels.
+      const protectedRoleId = '1571956072862851095';
+      const authorizedRoleId = '1571956072896532673';
+      const allowedChannelIds = new Set([
+        '1571956075366711400',
+        '1571956075526365272',
+      ]);
+      if (message.mentions.roles.has(protectedRoleId)) {
+        const isAuthorizedHost = message.member?.roles?.cache?.has(authorizedRoleId) === true;
+        const isAllowedChannel = allowedChannelIds.has(message.channel.id);
+        if (!isAuthorizedHost || !isAllowedChannel) {
+          await message.delete().catch((error) => {
+            logger.warn('Could not delete unauthorized protected-role mention:', {
+              messageId: message.id,
+              channelId: message.channel.id,
+              userId: message.author.id,
+              error: error.message,
+            });
+          });
+          return;
+        }
+      }
       try {
         if (await handleAntiRaid(message,client,{auditChannelId:async()=>{const cfg=await getGuildConfig(client,message.guild.id);return cfg?.logging?.channels?.audit||cfg?.logging?.channelId||cfg?.logChannelId;}})) return;
       } catch(error) { logger.error('Anti-raid protection failed:',error); }
