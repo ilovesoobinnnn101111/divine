@@ -1,8 +1,8 @@
 import { SlashCommandBuilder, EmbedBuilder, MessageFlags } from 'discord.js';
 import { readRecords } from '../../services/farm/records.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmRole, farmConfig } from '../../services/farm/config.js';
 
-const managerRoles = () => (process.env.BOOSTER_MANAGER_ROLE_ID || '').split(',').map(id => id.trim()).filter(Boolean);
+const managerRoles = () => farmConfig.roles.boosterManager;
 const mention = id => /^\d{17,20}$/.test(String(id || '')) ? `<@${id}>` : 'Unknown';
 const threshold = () => {
   const n = Number(process.env.BOOSTER_MULTIPLE_OPEN_ALERT_COUNT);
