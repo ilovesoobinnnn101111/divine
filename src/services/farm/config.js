@@ -3,8 +3,16 @@
  * Uses Divine's existing Discord client and PostgreSQL connection.
  * No bot token or database credentials are stored here.
  */
-const parseRoles = (value = '') =>
-  value.split(',').map(id => id.trim()).filter(Boolean);
+const parseRoles = (value = '', fallback = '') =>
+  (value || fallback).split(',').map(id => id.trim()).filter(Boolean);
+
+export const DEPARTMENT_ROLES = Object.freeze({
+  promoter: '1571956072892342291',
+  host: '157156072896532676',
+  hostManager: '1571956072913178632',
+  boosterManager: '1571956072913178629',
+  mediaManager: '1571956072913178631',
+});
 
 export const farmConfig = Object.freeze({
   guildId: process.env.GUILD_ID || null,
@@ -16,8 +24,11 @@ export const farmConfig = Object.freeze({
     leaderboard: process.env.LEADERBOARD_CHANNEL_ID || null,
   },
   roles: {
-    host: parseRoles(process.env.HOST_ROLE_ID),
-    manager: parseRoles(process.env.HOST_MANAGER_ROLE_ID),
+    host: parseRoles(DEPARTMENT_ROLES.host),
+    manager: parseRoles(DEPARTMENT_ROLES.hostManager),
+    promoter: parseRoles(DEPARTMENT_ROLES.promoter),
+    boosterManager: parseRoles(DEPARTMENT_ROLES.boosterManager),
+    mediaManager: parseRoles(DEPARTMENT_ROLES.mediaManager),
     reportPlayer: parseRoles(process.env.REPORT_PLAYER_ROLE_ID),
     blacklist: process.env.BLACKLIST_ROLE_ID || null,
   },

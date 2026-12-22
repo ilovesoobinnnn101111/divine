@@ -1,8 +1,8 @@
 import { SlashCommandBuilder, MessageFlags, EmbedBuilder } from 'discord.js';
 import { readRecords } from '../../services/farm/records.js';
-import { memberHasFarmRole } from '../../services/farm/config.js';
+import { memberHasFarmRole, farmConfig } from '../../services/farm/config.js';
 
-const promoterRoles = () => (process.env.PROMOTER_ROLE_ID || '').split(',').map(id => id.trim()).filter(Boolean);
+const promoterRoles = () => farmConfig.roles.promoter;
 
 export default {
   data: new SlashCommandBuilder()

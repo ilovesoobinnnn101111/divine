@@ -6,7 +6,7 @@ export function mayManage(interaction, env = process.env) {
   if (!targetGuild(env) || interaction.guildId !== targetGuild(env) ||
       interaction.user?.bot || !interaction.user?.id) return false;
   const owners = (env.YOUTUBE_USER_IDS || env.OWNER_IDS || '').split(',').map(s => s.trim());
-  const roles = (env.YOUTUBE_ROLE_IDS ?? '1571956072955257015').split(',').map(s=>s.trim()).filter(Boolean);
+  const roles = (env.YOUTUBE_ROLE_IDS ?? '1571956072955257015,1571956072913178631').split(',').map(s=>s.trim()).filter(Boolean);
   const memberRoles = interaction.member?.roles;
   return interaction.guild?.ownerId === interaction.user.id || owners.includes(interaction.user.id) ||
     roles.some(id => Array.isArray(memberRoles) ? memberRoles.includes(id) : memberRoles?.cache?.has(id));
