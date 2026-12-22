@@ -2,7 +2,7 @@ import { SlashCommandBuilder, MessageFlags, EmbedBuilder } from 'discord.js';
 import { readRecords, withRecordLock } from '../../services/farm/records.js';
 import { farmConfig, memberHasFarmRole } from '../../services/farm/config.js';
 
-const promoterRoles = () => (process.env.PROMOTER_ROLE_ID || '').split(',').map(id => id.trim()).filter(Boolean);
+const promoterRoles = () => farmConfig.roles.promoter;
 const validUrl = value => {
   try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol); }
   catch { return false; }
