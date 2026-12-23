@@ -52,7 +52,7 @@ export default {
       try {
         if (await handleAntiRaid(message,client,{auditChannelId:async()=>{const cfg=await getGuildConfig(client,message.guild.id);return cfg?.logging?.channels?.audit||cfg?.logging?.channelId||cfg?.logChannelId;}})) return;
       } catch(error) { logger.error('Anti-raid protection failed:',error); }
-      if (/^!purchase(?:\\s|$)/i.test(message.content.trim())) {
+      if (/^!purchase(?:\s|$)/i.test(message.content.trim())) {
         await handleCoinPurchase(message, client);
         return;
       }
@@ -90,7 +90,7 @@ const COIN_SHOP_ITEMS = [
 async function handleCoinPurchase(message, client) {
   const flower = '<:pinkflower:1582469744265658591>';
   const desert = '<a:pink_desert:1583286366123593728>';
-  const rawName = message.content.trim().replace(/^!purchase\\s*/i, '').trim().toLowerCase();
+  const rawName = message.content.trim().replace(/^!purchase\s*/i, '').trim().toLowerCase();
   if (!rawName) return message.reply('Please include an item name. Example: `!purchase Nitro`');
   const item = COIN_SHOP_ITEMS.find(x => x.name === rawName);
   if (!item) return message.reply('I could not find that item. Use `/shop` to see the available items.');
@@ -115,7 +115,7 @@ async function handleCoinPurchase(message, client) {
     const embed = new EmbedBuilder().setColor(0xFFFFFF)
       .setAuthor({ name: 'DIVINE ୨୧ PURCHASE RECEIPT', iconURL: client.user.displayAvatarURL() })
       .setTitle(`${flower} Purchase recorded!`)
-      .setDescription(`**${message.author}** purchased **${item.display}**.\\n${desert} Staff fulfillment is pending; keep this receipt for reference.`)
+      .setDescription(`**${message.author}** purchased **${item.display}**.\n${desert} Staff fulfillment is pending; keep this receipt for reference.`)
       .addFields(
         { name: 'Item', value: item.display, inline: true },
         { name: 'Cost', value: `<:0001_asulacoin:1581529966770659400> ${item.price.toLocaleString()} coins`, inline: true },
@@ -136,7 +136,7 @@ async function handlePrefixCommand(message, client) {
   try {
     const guildConfig = await getGuildConfig(client, message.guild.id);
     const prefix = guildConfig?.prefix || getCommandPrefix();
-    const parsed = parseModerationShortcut(message.content, prefix) || parseMusicShortcut(message.content, prefix) || parsePrefixCommand(message.content, /^\\.r(?:\\s|$)/i.test(message.content) ? '.' : prefix);
+    const parsed = parseModerationShortcut(message.content, prefix) || parseMusicShortcut(message.content, prefix) || parsePrefixCommand(message.content, /^\.r(?:\s|$)/i.test(message.content) ? '.' : prefix);
     
     if (!parsed) {
       return; 
@@ -190,7 +190,7 @@ async function handlePrefixCommand(message, client) {
       if (restriction.blocked && restriction.reason) {
         const embed = createEmbed({
           title: 'Slash Command Only',
-          description: `${restriction.reason}\\nUse `/${resolvedCommandName}` instead.`,
+          description: `${restriction.reason}\nUse `/${resolvedCommandName}` instead.`,
           color: 'info',
         });
         await message.channel.send({ embeds: [embed] }).catch(() => {});
