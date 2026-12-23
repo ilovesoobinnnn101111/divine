@@ -28,7 +28,7 @@ export default {
   async execute(message, client) {
     try {
       if (message.author.bot || !message.guild) return;
-      if (/^!purchase(?:\\s|$)/i.test(message.content.trim())) {
+      if (/^!purchase(?:\s|$)/i.test(message.content.trim())) {
         await handleCoinPurchase(message, client);
         return;
       }
@@ -89,7 +89,7 @@ const COIN_SHOP_ITEMS = [
 async function handleCoinPurchase(message, client) {
   const flower = '<:pinkflower:1582469744265658591>';
   const bow = '<:pinkbow:1582470358739587174>';
-  const rawName = message.content.trim().replace(/^!purchase\\s*/i, '').trim().toLowerCase();
+  const rawName = message.content.trim().replace(/^!purchase\s*/i, '').trim().toLowerCase();
   if (!rawName) return message.reply('Please include an item name. Example: `!purchase Nitro`');
   const item = COIN_SHOP_ITEMS.find(x => x.name === rawName);
   if (!item) return message.reply('I could not find that item. Use `/shop` to see the available items.');
