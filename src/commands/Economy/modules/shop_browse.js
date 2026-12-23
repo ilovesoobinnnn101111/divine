@@ -10,7 +10,7 @@ function canUseShop(interaction) {
 }
 
 const flower = '<:pinkflower:1582469744265658591>';
-const bow = '<:pinkbow:1582470358739587174>';
+const desert = '<a:pink_desert:1583286366123593728>';
 const bouquet = '<:pinkbouquet:1582470393304846357>';
 const sparkle = '<:pinkexclamation:1582470319451541504>';
 const items = [
@@ -18,7 +18,7 @@ const items = [
     { name: 'Epic Skin', price: 7500, description: 'An epic skin reward.' },
     { name: 'Legendary Skin', price: 10500, description: 'A legendary skin reward.' },
     { name: 'Custom Role (30 days)', price: 15000, description: 'A custom role for 30 days.' },
-    { name: 'Monthly Subscription', price: 15000, description: 'Any available subscription for one month.' },
+    { name: 'Monthly Subscription ($20)', price: 15000, usd: 20, description: 'Any available subscription for one month.' },
     { name: '1K Lattice', price: 5000, description: '1,000 Lattice.' },
     { name: 'Nitro', price: 5000, description: 'Discord Nitro.' },
 ];
@@ -45,7 +45,7 @@ export default {
                     .setThumbnail(interaction.client.user.displayAvatarURL({ size: 256 }));
                 pageItems.forEach(item => {
                     embed.addFields({
-                        name: `${bow} ${item.name}`,
+                        name: `${desert} ${item.name}`,
                         value: `**Price:** <:0001_asulacoin:1581529966770659400> **${item.price.toLocaleString()} coins**\n${item.description}`,
                         inline: false,
                     });
@@ -60,12 +60,14 @@ export default {
                     new ActionRowBuilder().addComponents(
                         new ButtonBuilder()
                             .setCustomId('shop_prev')
-                            .setLabel('⬅️ Previous')
+                            .setLabel('Previous')
+                            .setEmoji({ id: '1582469744265658591' })
                             .setStyle(ButtonStyle.Secondary)
                             .setDisabled(page === 1),
                         new ButtonBuilder()
                             .setCustomId('shop_next')
-                            .setLabel('Next ➡️')
+                            .setLabel('Next')
+                            .setEmoji({ id: '1583284806375182408' })
                             .setStyle(ButtonStyle.Secondary)
                             .setDisabled(page === totalPages),
                     ),
