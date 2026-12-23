@@ -22,7 +22,7 @@ export default {
         try {
             const TARGET_MAX_PAGES = 2;
             const ITEMS_PER_PAGE = Math.max(1, Math.ceil(items.length / TARGET_MAX_PAGES));
-            const totalPages = Math.ceil(shopItems.length / ITEMS_PER_PAGE);
+            const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
             let currentPage = 1;
 
             const createShopEmbed = (page) => {
