@@ -87,7 +87,7 @@ const COIN_SHOP_ITEMS = [
 async function handleCoinPurchase(message, client) {
   const flower = '<:pinkflower:1582469744265658591>';
   const desert = '<a:pink_desert:1583286366123593728>';
-  const rawName = message.content.trim().replace(/^!purchase\s*/i, '').trim().toLowerCase();
+  const rawName = message.content.trim().replace(/^!purchase\s*/i, '').trim().toLowerCase().replace(/\s*\(\$20\)$/i, '');
   if (!rawName) return message.reply('Please include an item name. Example: `!purchase Nitro`');
   const item = COIN_SHOP_ITEMS.find(x => x.name === rawName);
   if (!item) return message.reply('I could not find that item. Use `/shop` to see the available items.');
