@@ -46,7 +46,7 @@ export default {
                 pageItems.forEach(item => {
                     embed.addFields({
                         name: `${desert} ${item.name}`,
-                        value: `**Price:** ${item.usd ? `**${item.usd} USD** • ` : ''}<:0001_asulacoin:1581529966770659400> **${item.price.toLocaleString()} coins**\n${item.description}`,
+                        value: `**Price:** ${item.usd ? `**$${item.usd} USD** • ` : ''}<:0001_asulacoin:1581529966770659400> **${item.price.toLocaleString()} coins**\n${item.description}`,
                         inline: false,
                     });
                 });
