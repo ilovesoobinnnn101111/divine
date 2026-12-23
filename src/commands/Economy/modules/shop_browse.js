@@ -1,32 +1,56 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, EmbedBuilder, MessageFlags } from 'discord.js';
-import { shopItems } from '../../../config/shop/items.js';
-import { getColor } from '../../../config/bot.js';
+
 import { logger } from '../../../utils/logger.js';
 import { handleInteractionError } from '../../../utils/errorHandler.js';
+
+const SHOP_ACCESS_ROLE_IDS = ['1571956072892342291', '1571956072896532673', '1571956072934154370', '1571956072942411897'];
+function canUseShop(interaction) {
+    const roles = interaction.member?.roles;
+    return SHOP_ACCESS_ROLE_IDS.some(id => Array.isArray(roles) ? roles.includes(id) : roles?.cache?.has(id));
+}
+
+const flower = '<:pinkflower:1582469744265658591>';
+const bow = '<:pinkbow:1582470358739587174>';
+const bouquet = '<:pinkbouquet:1582470393304846357>';
+const sparkle = '<:pinkexclamation:1582470319451541504>';
+const items = [
+    { name: 'Decoration', price: 2500, description: 'A decorative server perk.' },
+    { name: 'Epic Skin', price: 7500, description: 'An epic skin reward.' },
+    { name: 'Legendary Skin', price: 10500, description: 'A legendary skin reward.' },
+    { name: 'Custom Role (30 days)', price: 15000, description: 'A custom role for 30 days.' },
+    { name: 'Monthly Subscription', price: 15000, description: 'Any available subscription for one month.' },
+    { name: '1K Lattice', price: 5000, description: '1,000 Lattice.' },
+    { name: 'Nitro', price: 5000, description: 'Discord Nitro.' },
+];
 
 export default {
     async execute(interaction, config, client) {
         try {
-            const TARGET_MAX_PAGES = 3;
-            const ITEMS_PER_PAGE = Math.max(1, Math.ceil(shopItems.length / TARGET_MAX_PAGES));
-            const totalPages = Math.ceil(shopItems.length / ITEMS_PER_PAGE);
+            if (!canUseShop(interaction)) {
+                return interaction.reply({ content: 'You need the Promoter, Lord Booster, Rank Booster, or Host role to use the Divine Shop.', ephemeral: true });
+            }
+            const TARGET_MAX_PAGES = 2;
+            const ITEMS_PER_PAGE = Math.max(1, Math.ceil(items.length / TARGET_MAX_PAGES));
+            const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
             let currentPage = 1;
 
             const createShopEmbed = (page) => {
                 const startIndex = (page - 1) * ITEMS_PER_PAGE;
-                const pageItems = shopItems.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+                const pageItems = items.slice(startIndex, startIndex + ITEMS_PER_PAGE);
                 const embed = new EmbedBuilder()
-                    .setTitle('Store')
-                    .setColor(getColor('primary'))
-                    .setDescription('Use `/buy item_id:<id> quantity:<amount>` to purchase an item.');
+                    .setAuthor({ name: 'DIVINE ୨୧ COIN BOUTIQUE', iconURL: interaction.client.user.displayAvatarURL() })
+                    .setTitle(`${flower} Divine Shop ${flower}`)
+                    .setColor(0xFFFFFF)
+                    .setDescription(`${sparkle} Spend your Divine Coins on rewards and perks.\n${bow} Purchase with \`!purchase <item name>\`.`)
+                    .setThumbnail(interaction.client.user.displayAvatarURL({ size: 256 }));
                 pageItems.forEach(item => {
                     embed.addFields({
-                        name: `${item.name} (${item.id})`,
-                        value: `**Type:** ${item.type}\n **Price:** $${item.price.toLocaleString()}\n${item.description}`,
+                        name: `${bow} ${item.name}`,
+                        value: `**Price:** <:0001_asulacoin:1581529966770659400> **${item.price.toLocaleString()} coins**\n${item.description}`,
                         inline: false,
                     });
                 });
-                embed.setFooter({ text: `Page ${page}/${totalPages}` });
+                embed.setFooter({ text: `DIVINE • COIN BOUTIQUE • Page ${page}/${totalPages}` }).setTimestamp();
                 return embed;
             };
 
