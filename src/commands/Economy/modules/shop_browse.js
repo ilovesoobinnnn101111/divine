@@ -17,6 +17,7 @@ const items = [
     { name: 'Decoration', price: 2500, description: 'A decorative server perk.' },
     { name: 'Epic Skin', price: 7500, description: 'An epic skin reward.' },
     { name: 'Legendary Skin', price: 10500, description: 'A legendary skin reward.' },
+    { name: '$20 USD', usd: 20, price: 15000, description: 'A $20 USD prize.' },
     { name: 'Custom Role (30 days)', price: 15000, description: 'A custom role for 30 days.' },
     { name: 'Monthly Subscription', price: 15000, description: 'Any available subscription for one month.' },
     { name: '1K Lattice', price: 5000, description: '1,000 Lattice.' },
