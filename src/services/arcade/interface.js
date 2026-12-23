@@ -12,7 +12,7 @@ const coin=n=>'🪙 `'+format(n)+'`';
 const stat=(name,value,inline=false)=>({name:name.toUpperCase(),value:String(value),inline});
 const value=n=>'`'+format(n)+'`';
 const signed=n=>'🪙 `'+(n>=0?'+':'')+format(n)+'`';
-const profit=n=>signed(n)+(n>0?' <a:a_aa_euphia_money:1570477226850525265>':n<0?' <a:a_aa_euphia_cry_scared_shiver:1470155199380193290>':'');
+const profit=n=>signed(n)+(n>0?' <a:a_aa_euphia_money:1585418986483351552>':n<0?' <a:a_aa_euphia_cry_scared_shiver:1470155199380193290>':'');
 const clean=s=>String(s||'').replace(/[\r\n]/g,' ').slice(0,80);
 function frame(user,title,guild,icon='coin'){
  // Keep Coins presentation data independent of the bot's legacy embed styling.
