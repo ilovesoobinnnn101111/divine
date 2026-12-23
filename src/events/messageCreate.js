@@ -78,9 +78,9 @@ const COIN_SHOP_ITEMS = [
   { name: 'decoration', display: 'Decoration', price: 2500 },
   { name: 'epic skin', display: 'Epic Skin', price: 7500 },
   { name: 'legendary skin', display: 'Legendary Skin', price: 10500 },
-  { name: 'custom role', display: 'Custom Role (30 days)', price: 10000 },
-  { name: 'monthly subscription', display: 'Monthly Subscription', price: 10000 },
-  { name: 'subscription', display: 'Monthly Subscription', price: 10000 },
+  { name: 'custom role', display: 'Custom Role (30 days)', price: 15000 },
+  { name: 'monthly subscription', display: 'Monthly Subscription', price: 15000 },
+  { name: 'subscription', display: 'Monthly Subscription', price: 15000 },
   { name: '1k lattice', display: '1K Lattice', price: 5000 },
   { name: 'nitro', display: 'Nitro', price: 5000 },
 ];
