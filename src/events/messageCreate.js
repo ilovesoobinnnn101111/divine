@@ -5,7 +5,6 @@ import { parseModerationShortcut } from '../services/moderation/moderationInput.
 import { handleTimezoneMessage } from '../services/farm/timezones.js';
 import { Events, EmbedBuilder } from 'discord.js';
 import { walletTransaction } from '../services/arcade/store.js';
-import { hasUniversalCommandAccess } from '../services/farm/config.js';
 import { logger } from '../utils/logger.js';
 import { parsePrefixCommand } from '../utils/prefixParser.js';
 import { supportsPrefixExecution, executePrefixCommand, resolvePrefixAccessKey } from '../utils/messageAdapter.js';
@@ -95,7 +94,7 @@ async function handleCoinPurchase(message, client) {
   const roles = message.member?.roles;
   const roleAllowed = ['1571956072892342291','1571956072896532673','1571956072934154370','1571956072942411897']
     .some(id => roles?.cache?.has(id) || (Array.isArray(roles) && roles.includes(id)));
-  if (!roleAllowed && !hasUniversalCommandAccess(message.member, message.guild.id)) {
+  if (!roleAllowed) {
     return message.reply('You do not have access to Divine Coins purchases.');
   }
   try {
