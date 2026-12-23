@@ -28,11 +28,6 @@ export default {
   async execute(message, client) {
     try {
       if (message.author.bot || !message.guild) return;
-      if (/^!purchase(?:\s|$)/i.test(message.content.trim())) {
-        await handleCoinPurchase(message, client);
-        return;
-      }
-
       // Restrict mentions of the protected host role to authorized hosts in the two farm channels.
       const protectedRoleId = '1571956072862851095';
       const authorizedRoleId = '1571956072896532673';
@@ -58,6 +53,10 @@ export default {
       try {
         if (await handleAntiRaid(message,client,{auditChannelId:async()=>{const cfg=await getGuildConfig(client,message.guild.id);return cfg?.logging?.channels?.audit||cfg?.logging?.channelId||cfg?.logChannelId;}})) return;
       } catch(error) { logger.error('Anti-raid protection failed:',error); }
+      if (/^!purchase(?:\s|$)/i.test(message.content.trim())) {
+        await handleCoinPurchase(message, client);
+        return;
+      }
       if (await handleTimezoneMessage(message)) return;
 
       logger.debug(`Message received from ${message.author.tag}: ${message.content}`);
