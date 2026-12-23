@@ -18,7 +18,7 @@ const items = [
     { name: 'Epic Skin', price: 7500, description: 'An epic skin reward.' },
     { name: 'Legendary Skin', price: 10500, description: 'A legendary skin reward.' },
     { name: 'Custom Role (30 days)', price: 15000, description: 'A custom role for 30 days.' },
-    { name: 'Monthly Subscription ($20)', price: 15000, usd: 20, description: 'Any available subscription for one month.' },
+    { name: 'Monthly Subscription', price: 15000, description: 'Any available subscription for one month.' },
     { name: '1K Lattice', price: 5000, description: '1,000 Lattice.' },
     { name: 'Nitro', price: 5000, description: 'Discord Nitro.' },
 ];
