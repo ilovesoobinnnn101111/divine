@@ -7,6 +7,11 @@ const validUrl = value => {
   try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol); } catch { return false; }
 };
 
+const FLOWER = '<:pinkflower:1582469744265658591>';
+const BOW = '<:pinkbow:1582470358739587174>';
+const BOUQUET = '<:pinkbouquet:1582470393304846357>';
+const SPARKLE = '<:pinkexclamation:1582470319451541504>';
+
 export default {
   data: new SlashCommandBuilder().setName('promoterlog').setDescription('Log a social media promotion (promoters only)')
     .addStringOption(o => o.setName('videolink').setDescription('Link to the promoted video').setRequired(true).setMaxLength(200))
@@ -37,16 +42,23 @@ export default {
       totalViews: interaction.options.getInteger('totalviews', true)
     };
     await appendRecord(client, interaction.guildId, 'promoterLogs', record);
-    const embed = new EmbedBuilder().setColor(0x9B59B6).setTitle('Promotion Log')
+    const embed = new EmbedBuilder()
+      .setColor(0xFFFFFF)
+      .setAuthor({ name: 'DIVINE ୨୧ PROMOTION DIARY', iconURL: interaction.user.displayAvatarURL() })
+      .setTitle(`${FLOWER}  Promotion successfully logged`)
+      .setDescription(`${SPARKLE} A new promotion has been added to the promoter activity log.\n${BOW} Thank you for helping our community grow!`)
+      .setThumbnail(interaction.user.displayAvatarURL({ size: 256 }))
       .addFields(
-        { name: 'Promoter', value: `<@${record.promoterId}>`, inline: true },
-        { name: 'Platform', value: record.platform, inline: true },
-        { name: 'Views today', value: record.viewsToday.toLocaleString(), inline: true },
-        { name: 'Total views', value: record.totalViews.toLocaleString(), inline: true },
-        { name: 'Video', value: `[View promotion](${record.videoLink})` }
-      ).setTimestamp(record.date);
+        { name: `${BOUQUET} Promoter`, value: `<@${record.promoterId}>`, inline: true },
+        { name: `${BOW} Platform`, value: record.platform, inline: true },
+        { name: `${FLOWER} Views today`, value: `**${record.viewsToday.toLocaleString()}**`, inline: true },
+        { name: `${FLOWER} Total views`, value: `**${record.totalViews.toLocaleString()}**`, inline: true },
+        { name: `${SPARKLE} Featured video`, value: `[♡ Watch promotion](${record.videoLink})` }
+      )
+      .setFooter({ text: 'DIVINE  •  PROMOTER NETWORK' })
+      .setTimestamp(record.date);
     try { await interaction.channel.send({ embeds: [embed], allowedMentions: { parse: [] } }); }
     catch { return interaction.editReply('Promotion saved in PostgreSQL, but the public log message could not be posted.'); }
-    return interaction.editReply('Promotion logged successfully.');
+    return interaction.editReply(`${FLOWER} Your promotion has been added to the log!`);
   }
 };
