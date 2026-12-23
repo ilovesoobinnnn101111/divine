@@ -3,6 +3,12 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, EmbedBuild
 import { logger } from '../../../utils/logger.js';
 import { handleInteractionError } from '../../../utils/errorHandler.js';
 
+const SHOP_ACCESS_ROLE_IDS = ['1571956072892342291', '1571956072896532673', '1571956072934154370', '1571956072942411897'];
+function canUseShop(interaction) {
+    const roles = interaction.member?.roles;
+    return SHOP_ACCESS_ROLE_IDS.some(id => Array.isArray(roles) ? roles.includes(id) : roles?.cache?.has(id));
+}
+
 const flower = '<:pinkflower:1582469744265658591>';
 const bow = '<:pinkbow:1582470358739587174>';
 const bouquet = '<:pinkbouquet:1582470393304846357>';
@@ -11,8 +17,8 @@ const items = [
     { name: 'Decoration', price: 2500, description: 'A decorative server perk.' },
     { name: 'Epic Skin', price: 7500, description: 'An epic skin reward.' },
     { name: 'Legendary Skin', price: 10500, description: 'A legendary skin reward.' },
-    { name: 'Custom Role (30 days)', price: 10000, description: 'A custom role for 30 days.' },
-    { name: 'Monthly Subscription', price: 10000, description: 'Any available subscription for one month.' },
+    { name: 'Custom Role (30 days)', price: 15000, description: 'A custom role for 30 days.' },
+    { name: 'Monthly Subscription', price: 15000, description: 'Any available subscription for one month.' },
     { name: '1K Lattice', price: 5000, description: '1,000 Lattice.' },
     { name: 'Nitro', price: 5000, description: 'Discord Nitro.' },
 ];
@@ -20,6 +26,9 @@ const items = [
 export default {
     async execute(interaction, config, client) {
         try {
+            if (!canUseShop(interaction)) {
+                return interaction.reply({ content: 'You need the Promoter, Lord Booster, Rank Booster, or Host role to use the Divine Shop.', ephemeral: true });
+            }
             const TARGET_MAX_PAGES = 2;
             const ITEMS_PER_PAGE = Math.max(1, Math.ceil(items.length / TARGET_MAX_PAGES));
             const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
