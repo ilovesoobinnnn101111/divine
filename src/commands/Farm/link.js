@@ -8,6 +8,11 @@ const validUrl = value => {
   catch { return false; }
 };
 
+const FLOWER = '<:pinkflower:1582469744265658591>';
+const BOW = '<:pinkbow:1582470358739587174>';
+const BOUQUET = '<:pinkbouquet:1582470393304846357>';
+const SPARKLE = '<:pinkexclamation:1582470319451541504>';
+
 export default {
   data: new SlashCommandBuilder().setName('link').setDescription('Link a social media account to your promoter profile')
     .addStringOption(option => option.setName('platform').setDescription('Social media platform').setRequired(true).addChoices(
@@ -39,9 +44,17 @@ export default {
       await client.db.set(key, filtered);
       ownLinks = filtered.filter(link => link?.promoterId === interaction.user.id);
     });
-    const embed = new EmbedBuilder().setColor(0x00AA55).setTitle('✅ Social Account Linked')
-      .setDescription(`**${platform}** linked successfully.`)
-      .addFields({ name: 'Your accounts', value: ownLinks.slice(0, 12).map(link => `**${link.platform}** — [Profile](${link.url})`).join('\n').slice(0, 1024) })
+    const accountLines = ownLinks.slice(0, 12).map(link =>
+      `${BOW} **${link.platform}**  ·  [Open profile ↗](${link.url})`
+    ).join('\n').slice(0, 1024);
+    const embed = new EmbedBuilder()
+      .setColor(0xFFFFFF)
+      .setAuthor({ name: 'DIVINE ୨୧ PROMOTER PROFILE', iconURL: interaction.user.displayAvatarURL() })
+      .setTitle(`${FLOWER}  Social account linked!`)
+      .setDescription(`${SPARKLE} Your **${platform}** profile has been added to your promoter profile.\n\n${BOUQUET} Your socials are all together in one pretty little place.`)
+      .setThumbnail(interaction.user.displayAvatarURL({ size: 256 }))
+      .addFields({ name: `${BOW} YOUR CONNECTED ACCOUNTS`, value: accountLines || 'No linked accounts yet.' })
+      .setFooter({ text: 'DIVINE  •  PROMOTER NETWORK' })
       .setTimestamp();
     return interaction.editReply({ embeds: [embed] });
   }
