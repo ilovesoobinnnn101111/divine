@@ -32,7 +32,7 @@ export default {
                     .setAuthor({ name: 'DIVINE ୨୧ COIN BOUTIQUE', iconURL: interaction.client.user.displayAvatarURL() })
                     .setTitle(`${flower} Divine Shop ${flower}`)
                     .setColor(0xFFFFFF)
-                    .setDescription(`${sparkle} Spend your Divine Coins on rewards and perks.\n${bow} Purchase with \\`!purchase <item name>\\`.`)
+                    .setDescription(`${sparkle} Spend your Divine Coins on rewards and perks.\n${bow} Purchase with \`!purchase <item name>\`.`)
                     .setThumbnail(interaction.client.user.displayAvatarURL({ size: 256 }));
                 pageItems.forEach(item => {
                     embed.addFields({
