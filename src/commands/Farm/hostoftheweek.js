@@ -51,8 +51,19 @@ export default {
     const award = interaction.options.getBoolean('award') ?? false;
     if (award && !memberHasFarmRole(interaction.member, farmConfig.roles.manager)) return interaction.editReply('Only host managers can award Host of the Week.');
     if (!winner) return interaction.editReply('No host reached the 5-hour quota in the last completed quota period.');
-    const embed = new EmbedBuilder().setTitle('Host of the Week').setColor(0xFFD700)
-      .setDescription(`Winner: <@${winner[0]}>\nLogged: **${(winner[1] / 60).toFixed(1)} hours**\nQuota period: <t:${Math.floor(start/1000)}:F> – <t:${Math.floor(end/1000)}:F>`);
+    const flower = '<:pinkflower:1582469744265658591>';
+    const bow = '<:pinkbow:1582470358739587174>';
+    const bouquet = '<:pinkbouquet:1582470393304846357>';
+    const sparkle = '<:pinkexclamation:1582470319451541504>';
+    const winnerMember = await interaction.guild.members.fetch(winner[0]).catch(() => null);
+    const embed = new EmbedBuilder()
+      .setColor(0xFFFFFF)
+      .setAuthor({ name: 'DIVINE ୨୧ HOST RECOGNITION', iconURL: interaction.guild.iconURL({ size: 128 }) || undefined })
+      .setTitle(`${flower} Host of the Week ${flower}`)
+      .setDescription(`**Congratulations <@${winner[0]}>!**\n${sparkle} Your dedication and activity earned you this week's recognition.\n\n${bow} **Time hosted:** ${(winner[1] / 60).toFixed(1)} hours\n${bouquet} **Quota period:** <t:${Math.floor(start/1000)}:D> – <t:${Math.floor(end/1000)}:D>`)
+      .setThumbnail(winnerMember?.user.displayAvatarURL({ size: 256 }) || interaction.client.user.displayAvatarURL({ size: 256 }))
+      .setFooter({ text: 'DIVINE • HOST OF THE WEEK' })
+      .setTimestamp();
     if (award) {
       const roleId = process.env.HOST_OF_THE_WEEK_ROLE_ID;
       if (!/^\d{17,20}$/.test(roleId || '')) return interaction.editReply('HOST_OF_THE_WEEK_ROLE_ID is not configured.');
@@ -63,8 +74,8 @@ export default {
       const member = await interaction.guild.members.fetch(winner[0]).catch(() => null);
       if (!member) return interaction.editReply('The winning host is not in this server.');
       await member.roles.add(role, 'Host of the Week: last completed quota period');
-      embed.addFields({ name: 'Award', value: 'Role assigned successfully.' });
-    } else embed.addFields({ name: 'Preview', value: 'A host manager can run /hostoftheweek award:true to assign the role.' });
+      embed.addFields({ name: `${bouquet} Award`, value: `${flower} Host of the Week role assigned successfully.` });
+    } else embed.addFields({ name: `${bow} Role preview`, value: 'A host manager can run `/hostoftheweek award:true` to assign the Host of the Week role.' });
     return interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
   }
 };
