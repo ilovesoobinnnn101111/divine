@@ -86,8 +86,8 @@ const COIN_SHOP_ITEMS = [
 ];
 async function handleCoinPurchase(message, client) {
   const flower = '<:pinkflower:1582469744265658591>';
-  const bow = '<:pinkbow:1582470358739587174>';
-  const rawName = message.content.trim().replace(/^!purchase\s*/i, '').trim().toLowerCase();
+  const desert = '<a:pink_desert:1583286366123593728>';
+  const rawName = message.content.trim().replace(/^!purchase\s*/i, '').trim().toLowerCase().replace(/\s*\(\$20\)$/i, '');
   if (!rawName) return message.reply('Please include an item name. Example: `!purchase Nitro`');
   const item = COIN_SHOP_ITEMS.find(x => x.name === rawName);
   if (!item) return message.reply('I could not find that item. Use `/shop` to see the available items.');
@@ -112,7 +112,7 @@ async function handleCoinPurchase(message, client) {
     const embed = new EmbedBuilder().setColor(0xFFFFFF)
       .setAuthor({ name: 'DIVINE ୨୧ PURCHASE RECEIPT', iconURL: client.user.displayAvatarURL() })
       .setTitle(`${flower} Purchase recorded!`)
-      .setDescription(`**${message.author}** purchased **${item.display}**.\n${bow} Staff fulfillment is pending; keep this receipt for reference.`)
+      .setDescription(`**${message.author}** purchased **${item.display}**.\n${desert} Staff fulfillment is pending; keep this receipt for reference.`)
       .addFields(
         { name: 'Item', value: item.display, inline: true },
         { name: 'Cost', value: `<:0001_asulacoin:1581529966770659400> ${item.price.toLocaleString()} coins`, inline: true },
