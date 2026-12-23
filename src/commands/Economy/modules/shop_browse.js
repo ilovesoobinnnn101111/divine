@@ -41,12 +41,12 @@ export default {
                     .setAuthor({ name: 'DIVINE ୨୧ COIN BOUTIQUE', iconURL: interaction.client.user.displayAvatarURL() })
                     .setTitle(`${flower} Divine Shop ${flower}`)
                     .setColor(0xFFFFFF)
-                    .setDescription(`${sparkle} Spend your Divine Coins on rewards and perks.\n${bow} Purchase with \`!purchase <item name>\`.`)
+                    .setDescription(`${sparkle} Spend your Divine Coins on rewards and perks.\n${desert} Purchase with \`!purchase <item name>\`.`)
                     .setThumbnail(interaction.client.user.displayAvatarURL({ size: 256 }));
                 pageItems.forEach(item => {
                     embed.addFields({
                         name: `${desert} ${item.name}`,
-                        value: `**Price:** <:0001_asulacoin:1581529966770659400> **${item.price.toLocaleString()} coins**\n${item.description}`,
+                        value: `**Price:** ${item.usd ? `**${item.usd} USD** • ` : ''}<:0001_asulacoin:1581529966770659400> **${item.price.toLocaleString()} coins**\n${item.description}`,
                         inline: false,
                     });
                 });
