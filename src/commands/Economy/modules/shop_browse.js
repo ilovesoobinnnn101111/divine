@@ -17,6 +17,7 @@ const items = [
     { name: 'Decoration', price: 2500, description: 'A decorative server perk.' },
     { name: 'Epic Skin', price: 7500, description: 'An epic skin reward.' },
     { name: 'Legendary Skin', price: 10500, description: 'A legendary skin reward.' },
+    { name: '$20 USD', usd: 20, price: 15000, description: 'A $20 USD prize.' },
     { name: 'Custom Role (30 days)', price: 15000, description: 'A custom role for 30 days.' },
     { name: 'Monthly Subscription', price: 15000, description: 'Any available subscription for one month.' },
     { name: '1K Lattice', price: 5000, description: '1,000 Lattice.' },
@@ -41,12 +42,12 @@ export default {
                     .setAuthor({ name: 'DIVINE ୨୧ COIN BOUTIQUE', iconURL: interaction.client.user.displayAvatarURL() })
                     .setTitle(`${flower} Divine Shop ${flower}`)
                     .setColor(0xFFFFFF)
-                    .setDescription(`${sparkle} Spend your Divine Coins on rewards and perks.\n${desert} Purchase with \`!purchase <item name>\`.`)
+                    .setDescription(`${sparkle} Spend your Divine Coins on rewards and perks.\\n${desert} Purchase with \`!purchase <item name>\`.`)
                     .setThumbnail(interaction.client.user.displayAvatarURL({ size: 256 }));
                 pageItems.forEach(item => {
                     embed.addFields({
                         name: `${desert} ${item.name}`,
-                        value: `**Price:** ${item.usd ? `**$${item.usd} USD** • ` : ''}<:0001_asulacoin:1581529966770659400> **${item.price.toLocaleString()} coins**\n${item.description}`,
+                        value: `**Price:** ${item.usd ? `**$${item.usd} USD** • ` : ''}<:0001_asulacoin:1581529966770659400> **${item.price.toLocaleString()} coins**\\n${item.description}`,
                         inline: false,
                     });
                 });
