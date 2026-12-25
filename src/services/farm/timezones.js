@@ -1,7 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import { logger } from '../../utils/logger.js';
 const CHANNEL='1571956075018846230';
-const HOST='1571956072896532673';
+const HOST='157156072896532676';
 const zones=[['🇵🇱 Warsaw','Europe/Warsaw'],['🇸🇦 Dammam','Asia/Riyadh'],['🇧🇷 São Paulo','America/Sao_Paulo'],['🇸🇬 Singapore','Asia/Singapore'],['🇯🇵 Tokyo','Asia/Tokyo'],['🇦🇺 Sydney','Australia/Sydney']];
 const CHECK='<:1CL_checkwhite:1575465471015260190>';
 const CROSS='<:1CL_crosswhite:1575465528472903700>';
