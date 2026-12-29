@@ -72,6 +72,7 @@ export default {
     });
     collector.on('collect', async i => {
       try {
+        await i.deferUpdate();
         const action = i.customId.split(':')[0];
         if (action === 'lordcalc_group') {
           state.group = Number(i.values[0]); state.page=0;
@@ -86,28 +87,28 @@ export default {
           state.items = []; state.hero = null; state.start = 0; state.end = 4; state.group = 0; state.page=0;
         } else if (action === 'lordcalc_add') {
           if (state.hero === null || state.end <= state.start)
-            return i.reply({ content: 'Choose a character and a desired level above its current level.', flags: MessageFlags.Ephemeral });
+            return i.followUp({ content: 'Choose a character and a desired level above its current level.', flags: MessageFlags.Ephemeral });
           if (state.items.length >= 15)
-            return i.reply({ content: 'Maximum 15 characters per estimate. Calculate your total or reset.', flags: MessageFlags.Ephemeral });
+            return i.followUp({ content: 'Maximum 15 characters per estimate. Calculate your total or reset.', flags: MessageFlags.Ephemeral });
           state.items.push({ hero: heroes[state.hero], start: state.start, end: state.end, cost: boostPrice(heroes[state.hero], state.start, state.end) });
           state.hero = null;
         } else if (action === 'lordcalc_request') {
-          return i.update({components:[new ActionRowBuilder().addComponents(
+          return i.editReply({components:[new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId(`lordcalc_openticket:${nonce}`).setStyle(ButtonStyle.Success).setLabel('Open Boost Ticket'),
             new ButtonBuilder().setCustomId(`lordcalc_back:${nonce}`).setStyle(ButtonStyle.Secondary).setLabel('Back')
           )]});
         } else if (action === 'lordcalc_back') {
-          return i.update({components:[new ActionRowBuilder().addComponents(
+          return i.editReply({components:[new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId(`lordcalc_request:${nonce}`).setStyle(ButtonStyle.Success).setLabel('Request This Boost')
           )]});
         } else if (action === 'lordcalc_openticket') {
-          if (!state.finalItems?.length) return i.reply({ content: 'Calculate your total first.', flags: MessageFlags.Ephemeral });
+          if (!state.finalItems?.length) return i.followUp({ content: 'Calculate your total first.', flags: MessageFlags.Ephemeral });
           await i.deferUpdate();
-          const items = state.finalItems.map(x=>({hero:x.hero,start:tiers[x.start][0],end:tiers[x.end][0],cost:promotionalPrice(x.cost)}));
+          const items = state.finalItems.map(x=>({hero:x.hero,start:tiers[x.start][0],end:tiers[x.end][0],cost:x.cost}));
           const total = items.reduce((sum,x)=>sum+x.cost,0);
-          const summary = items.map(x=>`${x.hero}: ${x.start} → ${x.end} (${x.cost})`).join('; ');
+          const summary = items.map(x=>`${x.hero}: ${x.start} → ${x.end} ($${x.cost.toFixed(2)})`).join('; ');
           try {
-            const response = await submitBoostRequest(i, i.client, {type:'Lord Boost',summary,total,details:{items}});
+            const response = await submitBoostRequest(i, i.client, {type:'Lord Boost',summary,total,details:{items,discountPercent:isPromotionActive()?20:0}});
             if (response.error) return i.editReply({content:response.error,embeds:[],components:[]});
             collector.stop('finished');
             return i.editReply({content:`✅ Request \`${response.request.request_id}\` submitted in <#${response.ticketChannelId}> for manager review. Estimate: ${total.toFixed(2)}. ${response.warning||''}`,embeds:[],components:[]});
@@ -116,21 +117,25 @@ export default {
           const pending = state.hero !== null && state.end > state.start
             ? [{ hero: heroes[state.hero], start: state.start, end: state.end, cost: boostPrice(heroes[state.hero], state.start, state.end) }] : [];
           const all = [...state.items, ...pending];
-          if (!all.length) return i.reply({ content: 'Add or select at least one character with a higher desired level first.', flags: MessageFlags.Ephemeral });
-          const total = all.reduce((sum, x) => sum + x.cost, 0);
-          const summary = all.map((x, j) => `**${j+1}. ${x.hero}** · ${tiers[x.start][0]} → ${tiers[x.end][0]} · **${money(x.cost)}**`).join('\n');
+          if (!all.length) return i.followUp({ content: 'Add or select at least one character with a higher desired level first.', flags: MessageFlags.Ephemeral });
+          const discountedItems = all.map(x => ({ ...x, cost: promotionalPrice(x.cost) }));
+          const total = discountedItems.reduce((sum, x) => sum + x.cost, 0);
+          const summary = discountedItems.map((x, j) => `**${j+1}. ${x.hero}** · ${tiers[x.start][0]} → ${tiers[x.end][0]} · **${money(x.cost)}**`).join('\\n');
           const embed = new EmbedBuilder().setColor(0x2ECC71).setTitle('🌟 Lord Boost Price Estimate')
             .setDescription(`${summary}\\n\\n${promotionLabel()}**TOTAL: ${money(total)}**\\n\\n*Estimate only; no payment or order has been created.*`.slice(0, 4096));
-          state.finalItems = all;
-          await i.update({ embeds: [embed], components: [new ActionRowBuilder().addComponents(
+          state.finalItems = discountedItems;
+          await i.editReply({ embeds: [embed], components: [new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId(`lordcalc_request:${nonce}`).setStyle(ButtonStyle.Success).setLabel('Request This Boost')
           )], allowedMentions: { parse: [] } });
-          return;
-          return;
+
+
         }
         await i.update(view(state, nonce));
-      } catch {
-        if (!i.replied && !i.deferred) await i.reply({ content: 'Could not update the calculator. Please reopen it.', flags: MessageFlags.Ephemeral }).catch(() => {});
+      } catch (error) {
+        console.error('[lordcalc] component interaction failed:', error);
+        const message = 'The calculator could not update. Please reopen it; the error has been logged for staff.';
+        if (i.deferred || i.replied) await i.editReply({ content: message, embeds: [], components: [] }).catch(() => {});
+        else await i.reply({ content: message, flags: MessageFlags.Ephemeral }).catch(() => {});
       }
     });
     collector.on('end', async (_, reason) => {
