@@ -103,7 +103,6 @@ export default {
           )]});
         } else if (action === 'lordcalc_openticket') {
           if (!state.finalItems?.length) return i.followUp({ content: 'Calculate your total first.', flags: MessageFlags.Ephemeral });
-          await i.deferUpdate();
           const items = state.finalItems.map(x=>({hero:x.hero,start:tiers[x.start][0],end:tiers[x.end][0],cost:x.cost}));
           const total = items.reduce((sum,x)=>sum+x.cost,0);
           const summary = items.map(x=>`${x.hero}: ${x.start} → ${x.end} ($${x.cost.toFixed(2)})`).join('; ');
@@ -130,7 +129,7 @@ export default {
 
 
         }
-        await i.update(view(state, nonce));
+        await i.editReply(view(state, nonce));
       } catch (error) {
         console.error('[lordcalc] component interaction failed:', error);
         const message = 'The calculator could not update. Please reopen it; the error has been logged for staff.';
