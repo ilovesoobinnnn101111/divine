@@ -23,7 +23,7 @@ function display(state, nonce, final = false) {
   const result = estimate(state.start, state.end, state.mode);
   const detail = result.error ? result.error : result.negotiable
     ? '💬 **Negotiable price — contact a Booster Manager for a custom quote.**'
-    : `${result.steps.map(s => `• ${s.label}: **${money(s.price)}**`).join('\n')}\n\n**Estimated total: ${money(result.total)}**`;
+    : `${result.steps.map(s => `• ${s.label}: ${isPromotionActive() ? `~~${money(s.basePrice)}~~ → ` : ''}**${money(s.price)}**`).join('\\n')}\\n\\n${promotionLabel()}**Estimated total: ${money(result.total)}**`;
   const embed = new EmbedBuilder().setColor(0x5865F2).setTitle('🎪 Rank Boost Calculator')
     .setDescription(`**Boosting type:** ${state.mode}\n**Current rank:** ${ranks[state.start]}\n**Desired rank:** ${ranks[state.end]}\n\n**Price breakdown**\n${detail}\n\n**Solo:** Booster plays on your account (requires account credentials).\n**Duo:** You queue together (no account credentials needed).\n\n**Platforms:** Steam · Epic Games · PlayStation · Xbox\n*Custom plans available. Prices are estimates for full rank-tier transitions; individual division progress requires a custom quote.*`);
   if (final) return { embeds: [embed], components: [], allowedMentions: { parse: [] } };
