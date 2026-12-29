@@ -2,6 +2,7 @@ import { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, 
 import { submitBoostRequest } from '../../services/farm/boostRequests.js';
 
 import {heroes,tiers,boostPrice} from '../../services/farm/lordPricing.js';
+import { promotionalPrice, isPromotionActive, promotionLabel } from '../../services/farm/promotion.js';
 import {heroRoster} from '../../services/farm/heroRoster.js';
 const money = value => `$${value.toFixed(2)}`;
 const options = arr => arr.map((name, i) => ({ label: name.slice(0, 100), value: String(i) }));
@@ -10,9 +11,10 @@ const groupLabels = ['Vanguard','Duelist (Damage)','Strategist'];
 
 function view(state, nonce) {
   const { group, hero, start, end, items } = state;
-  const subtotal = items.reduce((sum, item) => sum + item.cost, 0);
-  const current = hero !== null && end > start ? boostPrice(heroes[hero], start, end) : null;
-  const lines = items.map((x,i) => `**${i+1}.** ${x.hero}: ${tiers[x.start][0]} → ${tiers[x.end][0]} — **${money(x.cost)}**`);
+  const subtotal = items.reduce((sum, item) => sum + promotionalPrice(item.cost), 0);
+  const currentBase = hero !== null && end > start ? boostPrice(heroes[hero], start, end) : null;
+  const current = currentBase === null ? null : promotionalPrice(currentBase);
+  const lines = items.map((x,i) => `**${i+1}.** ${x.hero}: ${tiers[x.start][0]} → ${tiers[x.end][0]} — **${money(promotionalPrice(x.cost))}**`);
   const description = [
     'Choose a hero, current proficiency and desired proficiency. Click **Add Character** to include it in your estimate.',
     '',
@@ -24,7 +26,7 @@ function view(state, nonce) {
     '**Characters added:**',
     ...(lines.length ? lines : ['None yet']),
     '',
-    `**Total so far: ${money(subtotal)}**`
+    `${promotionLabel()}**Total so far: ${money(subtotal)}**`
   ].join('\n');
   const embed = new EmbedBuilder().setColor(0x5865F2).setTitle('🌟 Lord Boost Calculator')
     .setDescription(description.slice(0, 4000))
@@ -101,7 +103,7 @@ export default {
         } else if (action === 'lordcalc_openticket') {
           if (!state.finalItems?.length) return i.reply({ content: 'Calculate your total first.', flags: MessageFlags.Ephemeral });
           await i.deferUpdate();
-          const items = state.finalItems.map(x=>({hero:x.hero,start:tiers[x.start][0],end:tiers[x.end][0],cost:x.cost}));
+          const items = state.finalItems.map(x=>({hero:x.hero,start:tiers[x.start][0],end:tiers[x.end][0],cost:promotionalPrice(x.cost)}));
           const total = items.reduce((sum,x)=>sum+x.cost,0);
           const summary = items.map(x=>`${x.hero}: ${x.start} → ${x.end} (${x.cost})`).join('; ');
           try {
