@@ -1,5 +1,6 @@
 import { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } from 'discord.js';
 import { submitBoostRequest } from '../../services/farm/boostRequests.js';
+import { promotionalPrice, isPromotionActive, promotionLabel } from '../../services/farm/promotion.js';
 
 const ranks = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Grandmaster', 'Celestial', 'Eternity', 'One Above All'];
 const prices = { Solo: [20, 20, 20, 30, 40, 80], Duo: [30, 30, 30, 40, 60, 100] };
@@ -12,7 +13,10 @@ function estimate(start, end, mode) {
   if (end <= start) return { error: 'Desired rank must be higher than current rank.' };
   if (end >= 7) return { negotiable: true };
   const steps = [];
-  for (let i = start; i < end; i++) steps.push({ label: `${ranks[i]} → ${ranks[i+1]}`, price: prices[mode][i] });
+  for (let i = start; i < end; i++) {
+    const basePrice = prices[mode][i];
+    steps.push({ label: `${ranks[i]} → ${ranks[i+1]}`, basePrice, price: promotionalPrice(basePrice) });
+  }
   return { steps, total: steps.reduce((sum, step) => sum + step.price, 0) };
 }
 function display(state, nonce, final = false) {
@@ -78,7 +82,7 @@ export default {
           try {
             const response = await submitBoostRequest(i,i.client,{
               type:'Rank Boost',summary,total:result.negotiable?null:result.total,
-              details:{mode:state.mode,start:ranks[state.start],end:ranks[state.end],negotiable:Boolean(result.negotiable)}
+              details:{mode:state.mode,start:ranks[state.start],end:ranks[state.end],negotiable:Boolean(result.negotiable),discountPercent:isPromotionActive()?20:0}
             });
             if(response.error)return i.editReply({content:response.error,embeds:[],components:[]});
             collector.stop('finished');
