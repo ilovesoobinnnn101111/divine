@@ -39,7 +39,7 @@ function view(state, nonce) {
   const page = state.page || 0;
   const heroOptions = groups[group].slice(page*24,page*24+24).map(name => ({ label: name, value: String(heroes.indexOf(name)) }));
   if(groups[group].length>24) heroOptions.push({label:page?'← Previous characters':'More characters →',value:'page'});
-  const levelOptions = tiers.map(([name, price], i) => ({ label: `${name} — ${money(hero === null ? price : boostPrice(heroes[hero], 0, i))}`, value: String(i) }));
+  const levelOptions = tiers.map(([name, price], i) => ({ label: `${name} — ${money(promotionalPrice(hero === null ? price : boostPrice(heroes[hero], 0, i)))}`, value: String(i) }));
   const rows = [
     select('group','Select character role',groupOptions,group),
     select('hero','Select Marvel Rivals character',heroOptions,hero),
@@ -120,7 +120,7 @@ export default {
           const total = all.reduce((sum, x) => sum + x.cost, 0);
           const summary = all.map((x, j) => `**${j+1}. ${x.hero}** · ${tiers[x.start][0]} → ${tiers[x.end][0]} · **${money(x.cost)}**`).join('\n');
           const embed = new EmbedBuilder().setColor(0x2ECC71).setTitle('🌟 Lord Boost Price Estimate')
-            .setDescription(`${summary}\n\n**TOTAL: ${money(total)}**\n\n*Estimate only; no payment or order has been created.*`.slice(0, 4096));
+            .setDescription(`${summary}\\n\\n${promotionLabel()}**TOTAL: ${money(total)}**\\n\\n*Estimate only; no payment or order has been created.*`.slice(0, 4096));
           state.finalItems = all;
           await i.update({ embeds: [embed], components: [new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId(`lordcalc_request:${nonce}`).setStyle(ButtonStyle.Success).setLabel('Request This Boost')
